@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "hideandseek",
+  "version": "${version}",
+  "name": "Hide & Seek",
+  "description": "Client-side hide and seek: seeker wheel, area map, phase timer, taunts and boundary warnings. Works on any server.",
+  "authors": [
+    "Soeren"
+  ],
+  "license": "MIT",
+  "icon": "assets/hideandseek/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.hideandseek.HideAndSeekClient"
+    ]
+  },
+  "mixins": [
+    "hideandseek.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}"
+  }
+}

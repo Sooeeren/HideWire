@@ -1,0 +1,86 @@
+plugins {
+    id 'fabric-loom' version '1.11.8'
+}
+
+// ---- Minecraft version selection: -Pmc=<version>, settings in versions/<version>.properties
+def mcVersion = project.property('mc').toString()
+def versionFile = file("versions/${mcVersion}.properties")
+if (!versionFile.exists()) throw new GradleException("Unsupported Minecraft version ${mcVersion}. Available: " + file('versions').list().collect { it - '.properties' }.sort().join(', '))
+def mcProps = new Properties()
+versionFile.withInputStream { mcProps.load(it) }
+def javaVersion = mcProps.java_version as int
+
+version = "${project.mod_version}+mc${mcVersion}"
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    main {
+        // version-specific glue code (rendering, screens, ids) lives in src/compat/<group>
+        java.srcDir "src/compat/${mcProps.compat}/java"
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcProps.minecraft_version}"
+    mappings "net.fabricmc:yarn:${mcProps.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${mcProps.fabric_version}"
+
+    // MQTT client used to talk to the relay (bundled into the mod jar)
+    include(implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5"))
+}
+
+processResources {
+    def props = [version: project.version, minecraft: mcProps.mc_dependency, java: javaVersion]
+    inputs.properties props
+    filesMatching("fabric.mod.json") {
+        expand props
+    }
+    filesMatching("hideandseek.mixins.json") {
+        expand props
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = javaVersion
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
+}
+
+// Two dev clients for testing rooms locally: `gradlew runClient` and `gradlew runClient2`.
+// Extra game arguments: -PhnsArgs1="--quickPlayMultiplayer localhost" (same for client 2)
+// Optional test hooks: -PhnsDev1="-Dhideandseek.autohost=TEST-1234" -PhnsDev2="-Dhideandseek.autojoin=TEST-1234"
+loom {
+    runs {
+        client {
+            programArgs "--username", "Tester1"
+            if (project.findProperty('hnsVid')) programArgs "--width", "1280", "--height", "720"
+            if (project.findProperty('hnsDev1')) vmArgs(project.findProperty('hnsDev1').toString().split(' '))
+            if (project.findProperty('hnsArgs1')) programArgs(project.findProperty('hnsArgs1').toString().split(' '))
+        }
+        server {
+            runDir = "runserver"
+        }
+        client2 {
+            client()
+            configName = "Minecraft Client 2"
+            runDir = "run2"
+            programArgs "--username", "Tester2"
+            if (project.findProperty('hnsVid')) programArgs "--width", "1280", "--height", "720"
+            if (project.findProperty('hnsDev2')) vmArgs(project.findProperty('hnsDev2').toString().split(' '))
+            if (project.findProperty('hnsArgs2')) programArgs(project.findProperty('hnsArgs2').toString().split(' '))
+        }
+    }
+}
