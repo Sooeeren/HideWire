@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hideandseek.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "client": [
+    "KeyboardInputMixin",
+    "MinecraftClientMixin",
+    "EntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
