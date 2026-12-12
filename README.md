@@ -14,7 +14,7 @@ The server never sees any of it, and **nobody has to open a router port**.
 [![Client side](https://img.shields.io/badge/Side-Client_only-3C8DBC?style=for-the-badge)](#-how-the-syncing-works)
 [![License](https://img.shields.io/badge/License-MIT-F5A623?style=for-the-badge)](LICENSE)
 
-**[⬇ Download](../../releases/latest)** · [Quick start](#-quick-start) · [A round](#-a-round) · [Game modes](#-game-modes) · [Build](#️-build-from-source)
+**[⬇ Download](../../releases/latest)** · [Screenshots](#-screenshots) · [Quick start](#-quick-start) · [A round](#-a-round) · [Game modes](#-game-modes) · [Build](#️-build-from-source)
 
 </div>
 
@@ -48,6 +48,27 @@ The server never sees any of it, and **nobody has to open a router port**.
 </td>
 </tr>
 </table>
+
+## 📸 Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/wheel.png" alt="Seeker wheel"><br><sub><b>Seeker wheel</b> with fair odds</sub></td>
+<td width="50%"><img src="docs/screenshots/area-vote.png" alt="Area vote"><br><sub><b>Area vote</b> on the recorded map</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/map-editor.png" alt="Map editor"><br><sub><b>Map editor</b>: polygons, rectangles, circles</sub></td>
+<td><img src="docs/screenshots/lobby.png" alt="Lobby"><br><sub><b>Lobby</b> with room code, ping and seeker odds</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/storm-wall.png" alt="Storm wall"><br><sub><b>Storm wall</b> marking the area border</sub></td>
+<td><img src="docs/screenshots/area-split.png" alt="Area split"><br><sub><b>Area split</b> seek event with the phase HUD</sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/hide-blind.png" width="60%" alt="Seeker blinded during the hide phase"><br><sub>The seeker is blinded and frozen while the others hide</sub></p>
+
+🎬 A full showcase video is attached to the **[latest release](../../releases/latest)**.
 
 ## ⬇ Install
 
