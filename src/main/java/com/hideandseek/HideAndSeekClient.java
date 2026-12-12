@@ -1,0 +1,263 @@
+package com.hideandseek;
+
+import com.hideandseek.game.ClientGame;
+import com.hideandseek.game.GameState;
+import com.hideandseek.game.PlayerEntry;
+import com.hideandseek.game.Phase;
+import com.hideandseek.game.Role;
+import com.hideandseek.game.TagBall;
+import com.hideandseek.map.PackManager;
+import com.hideandseek.map.TileRecorder;
+import com.hideandseek.net.Msg;
+import com.hideandseek.net.Session;
+import com.hideandseek.ui.AreaPickerScreen;
+import com.hideandseek.ui.Hud;
+import com.hideandseek.ui.LobbyScreen;
+import com.hideandseek.ui.TauntScreen;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.ActionResult;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public final class HideAndSeekClient implements ClientModInitializer {
+    public static final String MOD_ID = "hideandseek";
+    public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+
+    public static KeyBinding KEY_MENU;
+    public static KeyBinding KEY_TAUNT;
+    public static KeyBinding KEY_MAP;
+    public static KeyBinding KEY_THROW;
+
+    @Override
+    public void onInitializeClient() {
+        HnsConfig.load();
+
+        KEY_MENU = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.menu",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.hideandseek"));
+        KEY_TAUNT = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.taunt",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.hideandseek"));
+        KEY_MAP = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.map",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.hideandseek"));
+
+        KEY_THROW = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.throw",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.hideandseek"));
+
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        com.hideandseek.compat.Compat.registerHud(Hud::render);
+        com.hideandseek.compat.Compat.registerWorldRender(TagBall::render);
+        com.hideandseek.compat.Compat.registerWorldRender(com.hideandseek.game.ZoneWall::render);
+
+        // Found detection: the seeker hitting a hider tags them.
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (!world.isClient || !(entity instanceof PlayerEntity target)) return ActionResult.PASS;
+            Session s = Session.get();
+            if (s == null) return ActionResult.PASS;
+            GameState st = s.state;
+            if (st.phase != Phase.SEEK || !st.isSeeker(s.selfId)) return ActionResult.PASS;
+            PlayerEntry pe = st.player(target.getUuid());
+            if (pe == null) pe = st.playerByName(target.getGameProfile().getName());
+            if (pe != null && pe.role == Role.HIDER && !pe.found) {
+                s.request(Msg.FOUND_CLAIM, Map.of("id", pe.id.toString(), "name", pe.name, "via", "melee"));
+            }
+            return ActionResult.PASS;
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            TileRecorder.setActive(false);
+            ClientGame.reset();
+            TagBall.reset();
+        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            Session.leaveCurrent();
+            PackManager.saveTiles();
+        });
+    }
+
+    // Dev/test hooks, inert unless the system properties are set:
+    // -Dhideandseek.autohost=CODE  -Dhideandseek.autojoin=CODE  -Dhideandseek.autoleave=SECONDS
+    private int devTicks;
+    private boolean devStarted, devLeft;
+
+    private void devHooks() {
+        devTicks++;
+        if (!devStarted && devTicks > 60) {
+            devStarted = true;
+            String host = System.getProperty("hideandseek.autohost"), join = System.getProperty("hideandseek.autojoin");
+            if (host != null) Session.startHost(host);
+            else if (join != null) Session.join(join);
+        }
+        // -Dhideandseek.autostart=infection|normal : host starts a fast round once 2+ players are in
+        Session s = Session.get();
+        String start = System.getProperty("hideandseek.autostart");
+        if (start != null && s != null && s.isHost && s.state.phase == Phase.LOBBY && s.state.round == 0
+                && s.state.players.size() >= 2 && devTicks % 20 == 0) {
+            var c = s.state.settings;
+            c.mode = "infection".equals(start) ? com.hideandseek.game.Settings.Mode.INFECTION : com.hideandseek.game.Settings.Mode.NORMAL;
+            c.pickMode = com.hideandseek.game.Settings.PickMode.RANDOM;
+            c.gather = false;
+            c.hideSeconds = 5;
+            c.seekSeconds = Integer.getInteger("hideandseek.seekSeconds", 60);
+            s.host.startRound();
+        }
+        // -Dhideandseek.autotag=true : when this client is a seeker in the seek phase, tag every hider
+        if (Boolean.getBoolean("hideandseek.autotag") && s != null && s.state.phase == Phase.SEEK
+                && s.state.isSeeker(s.selfId) && devTicks % 40 == 0) {
+            for (PlayerEntry p : s.state.players) {
+                if (p.role == Role.HIDER && !p.found) {
+                    LOG.info("Dev hook: tagging {}", p.name);
+                    s.request(Msg.FOUND_CLAIM, Map.of("id", p.id.toString(), "name", p.name));
+                }
+            }
+        }
+        // -Dhideandseek.testplay=true : screenshots of the blindfold (with chat), the seek HUD, and the tag ball;
+        // as seeker it aims at the nearest player and throws tag balls
+        if (Boolean.getBoolean("hideandseek.testplay") && s != null) devTestPlay(s);
+        // -Dhideandseek.autoscreens=true : force game screens open and save screenshots of the wheel and the map
+        if (Boolean.getBoolean("hideandseek.autoscreens") && s != null) devScreens(s);
+        // -Dhideandseek.shotlobby=true : open the lobby 15s after joining and save a screenshot
+        if (Boolean.getBoolean("hideandseek.shotlobby") && s != null && s.hasSnapshot()) {
+            if (devLobbyTicks == 300) MinecraftClient.getInstance().setScreen(new LobbyScreen());
+            if (devLobbyTicks == 360) devShot(MinecraftClient.getInstance(), "hns-lobby");
+            devLobbyTicks++;
+        }
+        String leave = System.getProperty("hideandseek.autoleave");
+        if (leave != null && !devLeft && devTicks > 60 + Integer.parseInt(leave) * 20 && Session.get() != null) {
+            devLeft = true;
+            LOG.info("Dev hook: leaving room");
+            Session.leaveCurrent();
+        }
+    }
+
+    private Phase devPhase;
+    private int devPhaseTicks;
+
+    private void devTestPlay(Session s) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) return;
+        Phase ph = s.state.phase;
+        if (ph != devPhase) {
+            devPhase = ph;
+            devPhaseTicks = 0;
+        }
+        devPhaseTicks++;
+        boolean seeker = s.state.isSeeker(s.selfId);
+        if (ph == Phase.HIDE && seeker) {
+            if (devPhaseTicks == 10) {
+                for (int i = 0; i < 8; i++) mc.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("Test chat line " + i + " — can you see the world behind me?"));
+            }
+            if (devPhaseTicks == 40) devShot(mc, "hns-blind");
+        }
+        if (ph == Phase.SEEK) {
+            if (!seeker && devPhaseTicks == 12 && s.state.zone() != null) { // step back 10 blocks from the edge
+                double[] e = com.hideandseek.map.Geometry.nearestOnEdge(s.state.zone().points, mc.player.getX(), mc.player.getZ());
+                double[] c = s.state.zone().center();
+                double nx = e[0] - c[0], nz = e[1] - c[1], l = Math.max(1e-3, Math.hypot(nx, nz));
+                mc.player.setPosition(e[0] + nx / l * 10, mc.player.getY(), e[1] + nz / l * 10);
+            }
+            if (!seeker && devPhaseTicks == 20 && s.state.zone() != null) { // face the nearest edge of the area
+                double[] e = com.hideandseek.map.Geometry.nearestOnEdge(s.state.zone().points, mc.player.getX(), mc.player.getZ());
+                mc.player.setYaw((float) Math.toDegrees(Math.atan2(-(e[0] - mc.player.getX()), e[1] - mc.player.getZ())));
+                mc.player.setPitch(-5);
+                mc.options.hudHidden = true;
+            }
+            if (!seeker && devPhaseTicks == 30) devShot(mc, "hns-wall");
+            if (!seeker && devPhaseTicks == 32) mc.options.hudHidden = false;
+            if (devPhaseTicks == 30 && seeker) devShot(mc, "hns-seek-seeker");
+            // stage screenshots (-Dhideandseek.stageSeconds makes them come quickly)
+            int stage = s.state.seekStage;
+            if (stage != devStage) {
+                devStage = stage;
+                devStageTicks = 0;
+            }
+            devStageTicks++;
+            String who = seeker ? "seeker" : "hider";
+            if (stage > 0 && devStageTicks == 50) devShot(mc, "hns-stage" + stage + "-" + who);
+            if (stage == 1 && devStageTicks == 70) mc.setScreen(new AreaPickerScreen(null));
+            if (stage == 1 && devStageTicks == 110) devShot(mc, "hns-stage1-map-" + who);
+            if (stage == 1 && devStageTicks == 115) mc.setScreen(null);
+            if (stage == 4 && !seeker) mc.options.sneakKey.setPressed(devStageTicks < 200);
+            if (stage == 4 && seeker && devStageTicks == 120) mc.setScreen(new com.hideandseek.ui.HudLayoutScreen(null));
+            if (stage == 4 && seeker && devStageTicks == 160) devShot(mc, "hns-layout");
+            if (stage == 4 && seeker && devStageTicks == 165) mc.setScreen(null);
+            if (seeker && Boolean.parseBoolean(System.getProperty("hideandseek.testthrow", "true"))
+                    && devPhaseTicks >= 60 && devPhaseTicks % 50 == 10) {
+                net.minecraft.entity.player.PlayerEntity target = null;
+                for (var pl : mc.world.getPlayers()) {
+                    if (pl == mc.player) continue;
+                    if (target == null || mc.player.distanceTo(pl) < mc.player.distanceTo(target)) target = pl;
+                }
+                if (target != null) {
+                    double dx = target.getX() - mc.player.getX(), dz = target.getZ() - mc.player.getZ();
+                    double dy = target.getY() + target.getHeight() * 0.6 - mc.player.getEyeY();
+                    double h = Math.hypot(dx, dz);
+                    mc.player.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
+                    // aim a little high to make up for the drop
+                    mc.player.setPitch((float) -Math.toDegrees(Math.atan2(dy + h * h * 0.006, h)));
+                    LOG.info("Dev hook: throwing tag ball at {} ({}m)", target.getGameProfile().getName(), (int) mc.player.distanceTo(target));
+                    TagBall.throwBall(mc, s);
+                    devBallShotAt = devPhaseTicks + 3;
+                }
+            }
+            if (devPhaseTicks == devBallShotAt) devShot(mc, "hns-ball");
+        }
+    }
+
+    private int devBallShotAt = -1;
+    private int devStage, devStageTicks;
+    private long devShotSpin;
+    private int devMapTicks = -1;
+    private int devLobbyTicks;
+
+    private void devScreens(Session s) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        var sp = s.state.spin;
+        if (sp != null && mc.currentScreen instanceof com.hideandseek.ui.WheelScreen && sp.startAt != devShotSpin
+                && s.hostNow() > sp.startAt + sp.durationMs * 0.6) {
+            devShotSpin = sp.startAt;
+            devShot(mc, "hns-wheel-" + sp.kind);
+        }
+        if (s.state.phase == Phase.REVEAL && devMapTicks < 0) {
+            devMapTicks = 0;
+            mc.setScreen(new AreaPickerScreen(null));
+        }
+        if (devMapTicks >= 0 && ++devMapTicks == 40) devShot(mc, "hns-map");
+    }
+
+    private static void devShot(MinecraftClient mc, String name) {
+        net.minecraft.client.util.ScreenshotRecorder.saveScreenshot(mc.runDirectory, name + ".png", mc.getFramebuffer(),
+                msg -> LOG.info("Dev screenshot: {}", msg.getString()));
+    }
+
+    private void tick(MinecraftClient mc) {
+        devHooks();
+        DevTour.tick(mc);
+        DevVideo.tick(mc);
+        Session s = Session.get();
+        if (s != null) s.tick(mc);
+        else ClientGame.noSession(mc);
+        TileRecorder.tick(mc);
+
+        while (KEY_MENU.wasPressed()) mc.setScreen(new LobbyScreen());
+        while (KEY_MAP.wasPressed()) mc.setScreen(new AreaPickerScreen(null));
+        while (KEY_TAUNT.wasPressed()) {
+            if (TauntScreen.canTaunt()) mc.setScreen(new TauntScreen());
+            else Hud.toast("You can taunt as a hider during the seek phase.", 0xFF888888);
+        }
+        while (KEY_THROW.wasPressed()) {
+            if (s != null) TagBall.throwBall(mc, s);
+        }
+        TagBall.tick(mc, s);
+    }
+}
