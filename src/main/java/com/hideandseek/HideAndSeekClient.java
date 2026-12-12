@@ -164,7 +164,7 @@ public final class HideAndSeekClient implements ClientModInitializer {
                 double[] e = com.hideandseek.map.Geometry.nearestOnEdge(s.state.zone().points, mc.player.getX(), mc.player.getZ());
                 double[] c = s.state.zone().center();
                 double nx = e[0] - c[0], nz = e[1] - c[1], l = Math.max(1e-3, Math.hypot(nx, nz));
-                mc.player.setPosition(e[0] + nx / l * 10, mc.player.getY(), e[1] + nz / l * 10);
+                devTp(mc, e[0] + nx / l * 10, e[1] + nz / l * 10);
             }
             if (!seeker && devPhaseTicks == 20 && s.state.zone() != null) { // face the nearest edge of the area
                 double[] e = com.hideandseek.map.Geometry.nearestOnEdge(s.state.zone().points, mc.player.getX(), mc.player.getZ());
@@ -174,6 +174,14 @@ public final class HideAndSeekClient implements ClientModInitializer {
             }
             if (!seeker && devPhaseTicks == 30) devShot(mc, "hns-wall");
             if (!seeker && devPhaseTicks == 32) mc.options.hudHidden = false;
+            // back inside the area for clean stage screenshots (needs op on the dev server)
+            if (!seeker && devPhaseTicks == 36 && s.state.zone() != null) {
+                double[] e = com.hideandseek.map.Geometry.nearestOnEdge(s.state.zone().points, mc.player.getX(), mc.player.getZ());
+                double[] c = s.state.zone().center();
+                double nx = c[0] - e[0], nz = c[1] - e[1], l = Math.max(1e-3, Math.hypot(nx, nz));
+                double in = Math.min(6, l * 0.5);
+                devTp(mc, e[0] + nx / l * in, e[1] + nz / l * in);
+            }
             if (devPhaseTicks == 30 && seeker) devShot(mc, "hns-seek-seeker");
             // stage screenshots (-Dhideandseek.stageSeconds makes them come quickly)
             int stage = s.state.seekStage;
@@ -233,6 +241,11 @@ public final class HideAndSeekClient implements ClientModInitializer {
             mc.setScreen(new AreaPickerScreen(null));
         }
         if (devMapTicks >= 0 && ++devMapTicks == 40) devShot(mc, "hns-map");
+    }
+
+    /** Test-only: teleport with /tp (the server rejects big client-side jumps). Needs op on the dev server. */
+    private static void devTp(MinecraftClient mc, double x, double z) {
+        mc.player.networkHandler.sendChatCommand(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", x, mc.player.getY(), z));
     }
 
     private static void devShot(MinecraftClient mc, String name) {
