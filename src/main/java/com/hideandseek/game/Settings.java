@@ -1,0 +1,28 @@
+package com.hideandseek.game;
+
+public final class Settings {
+    /** NORMAL: found hiders are out and just walk around. INFECTION: found hiders become seekers. */
+    public enum Mode { NORMAL, INFECTION }
+    public enum PickMode { VOTE, HOST, RANDOM }
+    public enum OutPenalty { WARN, REVEAL, FOUND }
+
+    public Mode mode = Mode.NORMAL;
+    public int hideSeconds = 90;
+    public int seekSeconds = 1500;
+    /** Seek-phase events every 5 minutes: split the area, screenshots, distances + no sneaking. */
+    public boolean seekStages = true;
+    public int voteSeconds = 30;
+    public PickMode pickMode = PickMode.VOTE;
+    public boolean gather = true;
+    /** Travel phase length in seconds; hiding starts by itself after this (or earlier when everyone is in the area). */
+    public int travelSeconds = 60;
+    /** Fair odds: your chance to become seeker grows each round you aren't picked, and resets when you are. */
+    public boolean fairOdds = true;
+    /** The seeker can throw tag balls (R) to find hiders from a distance. */
+    public boolean tagBall = true;
+    public int forcedTauntEvery = 120; // seconds, 0 = off
+    public int outGrace = 10;
+    public OutPenalty outPenalty = OutPenalty.REVEAL;
+    public boolean excludeLastSeeker = true;
+    public boolean hostPlays = true;
+}
