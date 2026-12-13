@@ -68,8 +68,6 @@ The server never sees any of it, and **nobody has to open a router port**.
 
 <p align="center"><img src="docs/screenshots/hide-blind.png" width="60%" alt="Seeker blinded during the hide phase"><br><sub>The seeker is blinded and frozen while the others hide</sub></p>
 
-🎬 A full showcase video is attached to the **[latest release](../../releases/latest)**.
-
 ## ⬇ Install
 
 1. Install **[Fabric Loader](https://fabricmc.net/use/)** and **[Fabric API](https://modrinth.com/mod/fabric-api)** for your Minecraft version.
