@@ -241,6 +241,8 @@ All versions at once (jars end up in `dist/`):
 
 One version only: `.\gradlew build -Pmc=1.20.1` (jar in `build/libs/`).
 
+Upload all versions to Modrinth: set `MODRINTH_TOKEN` to a Modrinth personal access token, put the changelog in `changelogs/<version>.md`, then run `.\build-all.ps1 -Modrinth` (add `-DryRun` to check without uploading).
+
 Each supported version has a file in `versions/`. Code that differs between Minecraft versions lives in `src/compat/<group>/`: `mc1201` = 1.20–1.20.1, `mc1204` = 1.20.2–1.20.6, `mc1211` = 1.21–1.21.1. To add a version, add a `versions/<mc>.properties` pointing at the matching compat group.
 
 <details>

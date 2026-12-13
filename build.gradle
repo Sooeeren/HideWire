@@ -1,5 +1,6 @@
 plugins {
     id 'fabric-loom' version '1.11.8'
+    id 'com.modrinth.minotaur' version '2.10.0'
 }
 
 // ---- Minecraft version selection: -Pmc=<version>, settings in versions/<version>.properties
@@ -83,4 +84,24 @@ loom {
             if (project.findProperty('hnsArgs2')) programArgs(project.findProperty('hnsArgs2').toString().split(' '))
         }
     }
+}
+
+// ---- Modrinth upload: `gradlew modrinth -Pmc=<version>` (or `.\build-all.ps1 -Modrinth` for all versions).
+// Needs a personal access token in the MODRINTH_TOKEN environment variable. The changelog comes from
+// changelogs/<mod_version>.md. Add -PmodrinthDryRun to check everything without uploading.
+modrinth {
+    token = System.getenv("MODRINTH_TOKEN") ?: (project.hasProperty('modrinthDryRun') ? "dry-run" : null)
+    projectId = project.property('modrinth_project').toString()
+    versionNumber = project.version.toString()
+    versionName = "hidewire ${project.mod_version} for ${mcProps.minecraft_version}"
+    versionType = "release"
+    uploadFile = remapJar
+    gameVersions = [mcProps.minecraft_version.toString()]
+    loaders = ["fabric"]
+    def notes = file("changelogs/${project.mod_version}.md")
+    changelog = notes.exists() ? notes.getText('UTF-8') : ""
+    dependencies {
+        required.project "fabric-api"
+    }
+    debugMode = project.hasProperty('modrinthDryRun')
 }
