@@ -81,6 +81,7 @@ public final class HostLogic {
         st.hostId = s.selfId;
         st.hostName = s.selfName;
         st.players.add(new PlayerEntry(s.selfId, s.selfName, true));
+        WheelArt.restore(st.settings);
         MapPack p = com.hideandseek.map.PackManager.getActive();
         if (p != null) setPack(p);
     }
@@ -161,6 +162,11 @@ public final class HostLogic {
                 dirty = true;
             }
             double[] share = stage >= SeekStages.NO_SNEAK && pos != null && p.role != Role.SPECTATOR ? pos.clone() : null;
+            // seekers on the map: whole blocks are plenty, and keep the snapshot from changing on every small step
+            if (share == null && pos != null && st.settings.seekersOnMap && p.role == Role.SEEKER
+                    && (st.phase == Phase.HIDE || st.phase == Phase.SEEK)) {
+                share = new double[]{Math.round(pos[0]), Math.round(pos[1]), Math.round(pos[2])};
+            }
             if (!java.util.Arrays.equals(share, p.pos)) {
                 p.pos = share;
                 dirty = true;
@@ -478,6 +484,9 @@ public final class HostLogic {
                 lastSeen.remove(from);
                 system(p.name + " left the room.");
                 dirty = true;
+            }
+            case Msg.WHEEL_REQ -> {
+                if (p != null) WheelArt.onRequest(s, e.l("crc"));
             }
             case Msg.PING -> s.broadcast(Msg.PONG, Map.of("t0", e.l("t0"), "h", now()), from);
             case Msg.VOTE -> {

@@ -20,6 +20,7 @@ public final class Msg {
     public static final String THROW = "throw";
     public static final String FREECAM = "freecam";
     public static final String CHAT = "chat";
+    public static final String WHEEL_REQ = "wheel_req";
     // events
     public static final String SNAPSHOT = "snapshot";
     public static final String PONG = "pong";
@@ -33,8 +34,10 @@ public final class Msg {
     public static final String THROWN = "thrown";
     /** A party chat line, or a system line (join/leave) when "sys" is true. */
     public static final String CHAT_MSG = "chat_msg";
+    /** A piece of the host's wheel picture. */
+    public static final String WHEEL_DATA = "wheel_data";
 
-    private static final Set<String> REQUESTS = Set.of(JOIN, LEAVE, PING, VOTE, POS, OUT, BACK_IN, TAUNT_REQ, FOUND_CLAIM, SELF_FOUND, TILE_REQ, FLYING, THROW, FREECAM, CHAT);
+    private static final Set<String> REQUESTS = Set.of(JOIN, LEAVE, PING, VOTE, POS, OUT, BACK_IN, TAUNT_REQ, FOUND_CLAIM, SELF_FOUND, TILE_REQ, FLYING, THROW, FREECAM, CHAT, WHEEL_REQ);
 
     public static boolean isRequest(String type) {
         return REQUESTS.contains(type);

@@ -24,6 +24,22 @@ public final class RenderUtil {
         RenderSystem.disableBlend();
     }
 
+    /** Draws textured triangles: xyuv holds x, y, u, v for each vertex. Color is an ARGB tint. */
+    public static void texturedTriangles(DrawContext ctx, net.minecraft.util.Identifier texture, float[] xyuv, int count, int argb) {
+        if (count < 12) return;
+        ctx.draw();
+        Matrix4f m = ctx.getMatrices().peek().getPositionMatrix();
+        float a = (argb >>> 24) / 255f, r = (argb >> 16 & 255) / 255f, g = (argb >> 8 & 255) / 255f, b = (argb & 255) / 255f;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.setShaderTexture(0, texture);
+        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        com.hideandseek.compat.Compat.texturedTriangles(m, xyuv, count - count % 12, r, g, b, a);
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
+    }
+
     public static void triangle(DrawContext ctx, float x0, float y0, float x1, float y1, float x2, float y2, int argb) {
         triangles(ctx, new float[]{x0, y0, x1, y1, x2, y2}, 6, argb);
     }

@@ -106,6 +106,7 @@ public final class HideAndSeekClient implements ClientModInitializer {
     // -Dhideandseek.autohost=CODE  -Dhideandseek.autojoin=CODE  -Dhideandseek.autoleave=SECONDS
     private int devTicks;
     private boolean devStarted, devLeft, devChatted;
+    private int devSeekMapTicks;
 
     private void devHooks() {
         devTicks++;
@@ -148,6 +149,14 @@ public final class HideAndSeekClient implements ClientModInitializer {
             if (devLobbyTicks == 300) MinecraftClient.getInstance().setScreen(new LobbyScreen());
             if (devLobbyTicks == 360) devShot(MinecraftClient.getInstance(), "hns-lobby");
             devLobbyTicks++;
+        }
+        // -Dhideandseek.shotseekmap=true : as a hider in the seek phase, open the map and save a screenshot (seeker markers)
+        if (Boolean.getBoolean("hideandseek.shotseekmap") && s != null && s.state.phase == Phase.SEEK && !s.state.isSeeker(s.selfId)) {
+            devSeekMapTicks++;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (devSeekMapTicks == 60) mc.setScreen(new AreaPickerScreen(null));
+            if (devSeekMapTicks == 100) devShot(mc, "hns-seekmap");
+            if (devSeekMapTicks == 105) mc.setScreen(null);
         }
         // -Dhideandseek.autochat=TEXT : send TEXT to the party chat once we're in the room
         String chat = System.getProperty("hideandseek.autochat");

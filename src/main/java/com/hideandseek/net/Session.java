@@ -85,6 +85,7 @@ public final class Session {
         ClientEvents.reset();
         ClientGame.reset();
         MapShare.reset();
+        WheelArt.reset();
         this.transport = new MqttTransport(HnsConfig.get().broker, Crypto.topicFor(code), this::onRaw, this::onStatus);
         if (isHost) {
             host = new HostLogic(this);
@@ -170,6 +171,7 @@ public final class Session {
             }
         }
         MapShare.tick(this);
+        WheelArt.tick(this);
         ClientGame.tick(mc, this);
     }
 

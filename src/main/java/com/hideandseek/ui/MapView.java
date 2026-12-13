@@ -211,6 +211,17 @@ public final class MapView {
         RenderUtil.circle(ctx, px, py, 2, 0xFFE53935);
     }
 
+    /** Another player: a colored dot with a dark edge and their name above it. */
+    public void renderMarker(DrawContext ctx, TextRenderer tr, double wx, double wz, String name, int color) {
+        float px = (float) sx(wx), py = (float) sy(wz);
+        if (!contains(px, py)) return;
+        RenderUtil.circle(ctx, px, py, 5, 0xFF000000);
+        RenderUtil.circle(ctx, px, py, 3.8f, color);
+        int w = tr.getWidth(name);
+        ctx.fill((int) px - w / 2 - 2, (int) py - 17, (int) px + w / 2 + 2, (int) py - 7, 0xA0000000);
+        ctx.drawCenteredTextWithShadow(tr, name, (int) px, (int) py - 16, color);
+    }
+
     public void beginClip(DrawContext ctx) {
         ctx.enableScissor(x, y, x + w, y + h);
     }

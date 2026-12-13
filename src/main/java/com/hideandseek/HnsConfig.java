@@ -16,6 +16,9 @@ public final class HnsConfig {
     public String broker = "tcp://broker.hivemq.com:1883";
     public String activePack = "";
     public String lastRoom = "";
+    /** Host: last custom wheel picture (file in config/hideandseek/wheel/) and how it's drawn. */
+    public String wheelImage;
+    public com.hideandseek.game.Settings.WheelStyle wheelStyle;
     /** HUD pieces moved by the player: id -> {dx, dy} in GUI pixels (see ui.HudLayout). */
     public java.util.Map<String, int[]> hudOffsets = new java.util.HashMap<>();
 

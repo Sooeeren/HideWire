@@ -75,10 +75,10 @@ The server never sees any of it, and **nobody has to open a router port**.
 
 | Minecraft | Jar | Java |
 |:---:|---|:---:|
-| 1.20.1 | `hide-and-seek-1.7.0+mc1.20.1.jar` | 17+ |
-| 1.20.4 | `hide-and-seek-1.7.0+mc1.20.4.jar` | 17+ |
-| 1.20.6 | `hide-and-seek-1.7.0+mc1.20.6.jar` | 21+ |
-| 1.21.1 | `hide-and-seek-1.7.0+mc1.21.1.jar` | 21+ |
+| 1.20.1 | `hide-and-seek-1.8.0+mc1.20.1.jar` | 17+ |
+| 1.20.4 | `hide-and-seek-1.8.0+mc1.20.4.jar` | 17+ |
+| 1.20.6 | `hide-and-seek-1.8.0+mc1.20.6.jar` | 21+ |
+| 1.21.1 | `hide-and-seek-1.8.0+mc1.21.1.jar` | 21+ |
 
 > [!NOTE]
 > Everyone in a room should use the same mod version. Players on different Minecraft versions *should* be able to share a room, since every version uses the same messages (not tested yet).
@@ -160,6 +160,7 @@ With **Seek events** on (default, host setting), something happens every 5 minut
 
 - **No flying:** during hide and seek the mod switches off flying (e.g. a paid `/fly`). If the server keeps you flying, or you're in spectator mode, your screen goes black until you land and the host gets a message.
 - **No freecam:** if a seeker's camera leaves their body (a freecam mod), their screen goes black, the mod tries to switch the Freecam mod off, and the host gets a message. Third person (`F5`) is still allowed.
+- **Seekers on the map:** during hide and seek, seekers show up as red dots on the area map (`M`) for everyone. The host can turn this off with *Seekers on the map*.
 - **Stay near your spot:** during seek, if a hider moves more than the *Hiding spot radius* (default 15 blocks, set it in the game settings, `Off` disables it) from where they were when seeking began, everyone gets a message. Hiders see a warning as they get close to the limit.
 - **Join & leave messages:** players joining, leaving, losing connection (no sign of them for 45 s) or reconnecting are announced in chat as grey `[Party]` lines.
 - **Seeker odds:** with *Fair odds* (default), your chance of becoming seeker grows by one ticket every round you aren't picked and resets when you are. Wheel slices are sized by those chances and show the %. The lobby lists everyone's chance and their ping. *Equal* gives everyone the same chance.
@@ -168,6 +169,15 @@ With **Seek events** on (default, host setting), something happens every 5 minut
 - **Backups:** a hider can click **I've been found** in the `H` menu. During seek the host can toggle **Found** for anyone. Players without the mod can be added with **Add players from tab list**: they're on the wheel and can be tagged, but get no HUD.
 
 </details>
+
+## 🎡 Custom wheel picture
+
+The host can put a picture on the wheel: drop a PNG into `config/hideandseek/wheel/` (or click **Open folder**), then pick it under **Game settings → Wheel picture**.
+
+- **Whole wheel**: one picture across the whole wheel (cropped to a square), turning with it
+- **Repeat in every slice**: the picture again in every slice, its top along the rim
+
+Pictures are shrunk to 256 px and sent to everyone in the room automatically. **Preview** shows how it looks. The host's choice is remembered for the next room.
 
 ## 🧟 Game modes
 
@@ -263,6 +273,7 @@ Each supported version has a file in `versions/`. Code that differs between Mine
 | `-Dhideandseek.autotag=true` | a seeker tags every hider automatically |
 | `-Dhideandseek.autoleave=30` | leave the room after 30 s |
 | `-Dhideandseek.autochat=hello` | send `hello` to the party chat once in the room |
+| `-Dhideandseek.shotseekmap=true` | as a hider in the seek phase, open the map and save a screenshot |
 | `-Dhideandseek.autoscreens=true` | open the wheel/map on the title screen and save screenshots |
 | `-Dhideandseek.stageSeconds=20` | seek events every 20 s instead of 5 min |
 

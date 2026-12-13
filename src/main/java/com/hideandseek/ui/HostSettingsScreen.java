@@ -45,7 +45,7 @@ public class HostSettingsScreen extends com.hideandseek.compat.CompatScreen {
         });
     }
 
-    private static final int COUNT = 16; // number of settings buttons (keep in sync with init)
+    private static final int COUNT = 18; // number of settings buttons (keep in sync with init)
 
     private void add(String text, Runnable action) {
         int col = row % 2, r = row / 2;
@@ -92,6 +92,9 @@ public class HostSettingsScreen extends com.hideandseek.compat.CompatScreen {
         cycleInt("Hiding spot radius", new int[]{0, 5, 10, 15, 20, 30, 50}, () -> c.spotRadius, v -> c.spotRadius = v, false, "Off");
         add("Same seeker twice: " + (c.excludeLastSeeker ? "No" : "Allowed"), () -> c.excludeLastSeeker = !c.excludeLastSeeker);
         add("Host plays: " + (c.hostPlays ? "Yes" : "No (game master)"), () -> c.hostPlays = !c.hostPlays);
+        add("Seekers on the map: " + (c.seekersOnMap ? "On" : "Off"), () -> c.seekersOnMap = !c.seekersOnMap);
+        add("Wheel picture: " + (c.wheelImage == null ? "None" : c.wheelImage) + "...",
+                () -> client.setScreen(new WheelSettingsScreen(this)));
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
                 .dimensions(width / 2 - 75, height - 28, 150, 20).build());

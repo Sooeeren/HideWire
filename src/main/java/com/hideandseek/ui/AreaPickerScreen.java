@@ -128,8 +128,33 @@ public class AreaPickerScreen extends com.hideandseek.compat.CompatScreen {
             Zone z = s.state.zone();
             if (z != null && z.points.size() >= 3) view.renderSplit(ctx, textRenderer, z);
         }
+        if (s != null) renderSeekers(ctx, s);
         view.renderSelf(ctx);
         view.endClip(ctx);
+    }
+
+    /** Seekers as red dots (host setting): live position when they're nearby, else the host's last report. */
+    private void renderSeekers(DrawContext ctx, Session s) {
+        GameState st = s.state;
+        if (!st.settings.seekersOnMap || (st.phase != Phase.HIDE && st.phase != Phase.SEEK)) return;
+        for (com.hideandseek.game.PlayerEntry q : st.players) {
+            if (q.role != com.hideandseek.game.Role.SEEKER || q.id.equals(s.selfId)) continue;
+            double x, z;
+            net.minecraft.entity.player.PlayerEntity e = null;
+            if (client != null && client.world != null) for (var pl : client.world.getPlayers()) {
+                if (pl.getUuid().equals(q.id) || pl.getGameProfile().getName().equalsIgnoreCase(q.name)) e = pl;
+            }
+            if (e != null) {
+                x = e.getX();
+                z = e.getZ();
+            } else if (q.pos != null) {
+                x = q.pos[0];
+                z = q.pos[2];
+            } else {
+                continue;
+            }
+            view.renderMarker(ctx, textRenderer, x, z, q.name, 0xFFFF5252);
+        }
     }
 
     @Override

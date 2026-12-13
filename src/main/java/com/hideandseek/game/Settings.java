@@ -5,6 +5,8 @@ public final class Settings {
     public enum Mode { NORMAL, INFECTION }
     public enum PickMode { VOTE, HOST, RANDOM }
     public enum OutPenalty { WARN, REVEAL, FOUND }
+    /** WHOLE: one picture across the whole wheel. REPEAT: the picture in every slice. */
+    public enum WheelStyle { WHOLE, REPEAT }
 
     public Mode mode = Mode.NORMAL;
     public int hideSeconds = 90;
@@ -25,6 +27,12 @@ public final class Settings {
     public OutPenalty outPenalty = OutPenalty.REVEAL;
     /** Seek phase: tell everyone when a hider moves this many blocks away from where they hid. 0 = off. */
     public int spotRadius = 15;
+    /** Hide and seek phases: seekers show up on everyone's area map (M). */
+    public boolean seekersOnMap = true;
+    /** Custom wheel picture chosen by the host: file name (for the host's menu) and CRC of the shared PNG. 0 = none. */
+    public String wheelImage;
+    public long wheelImageCrc;
+    public WheelStyle wheelStyle = WheelStyle.WHOLE;
     public boolean excludeLastSeeker = true;
     public boolean hostPlays = true;
 }

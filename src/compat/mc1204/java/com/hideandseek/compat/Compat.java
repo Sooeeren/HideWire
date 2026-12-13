@@ -45,4 +45,12 @@ public final class Compat {
         for (int i = 0; i + 1 < count; i += 2) buf.vertex(m, xy[i], xy[i + 1], 0).color(r, g, b, a).next();
         BufferRenderer.drawWithGlobalProgram(buf.end());
     }
+
+    /** Submits position+texture+color triangles: xyuv holds x,y,u,v per vertex (shader, texture, blend set by the caller). */
+    public static void texturedTriangles(Matrix4f m, float[] xyuv, int count, float r, float g, float b, float a) {
+        BufferBuilder buf = Tessellator.getInstance().getBuffer();
+        buf.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
+        for (int i = 0; i + 3 < count; i += 4) buf.vertex(m, xyuv[i], xyuv[i + 1], 0).texture(xyuv[i + 2], xyuv[i + 3]).color(r, g, b, a).next();
+        BufferRenderer.drawWithGlobalProgram(buf.end());
+    }
 }
