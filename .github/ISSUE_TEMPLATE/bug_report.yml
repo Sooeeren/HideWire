@@ -1,0 +1,72 @@
+name: 🐛 Bug report
+description: Something doesn't work the way it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [open issues](../issues) first, in case someone already reported it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+      placeholder: "When the seeker throws a tag ball, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we make it happen again?
+      placeholder: |
+        1. Host a room
+        2. Start a round in Infection mode
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mc
+    attributes:
+      label: Minecraft version
+      options:
+        - "1.20.1"
+        - "1.20.4"
+        - "1.20.6"
+        - "1.21.1"
+        - Other / not sure
+    validations:
+      required: true
+  - type: input
+    id: modversion
+    attributes:
+      label: Mod version
+      description: The version in the jar name, e.g. `1.7.0` from `hide-and-seek-1.7.0+mc1.20.1.jar`
+      placeholder: "1.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Were you the host?
+      options:
+        - "Yes, I was the host"
+        - "No, I joined someone's room"
+        - "Not in a room"
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Other mods you had installed (especially freecam, minimap, HUD or chat mods).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or crash report
+      description: |
+        Paste `logs/latest.log` (or the crash report from `crash-reports/`). Lines with `hideandseek` matter most.
+        Tip: upload big logs to https://mclo.gs and paste the link.
+      render: shell
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
