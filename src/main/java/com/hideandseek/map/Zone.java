@@ -17,6 +17,8 @@ public final class Zone {
     public Integer yMin;
     public Integer yMax;
     public int[] waypoint; // x, y, z (optional)
+    /** Made by Auto layout; pressing it again replaces these, but never areas you drew yourself. */
+    public boolean auto;
 
     public boolean contains(double x, double y, double z) {
         if (points.size() < 3) return false;

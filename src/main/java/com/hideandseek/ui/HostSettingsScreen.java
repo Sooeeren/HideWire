@@ -157,6 +157,9 @@ public class HostSettingsScreen extends com.hideandseek.compat.CompatScreen {
         });
         toggle("Prop hunt disguises", c.props, v -> c.props = v,
                 "Hiders pick a block or animal (P) and everyone with the mod sees them as that. Hitboxes stay the same.");
+        toggle("Disguise as anything", c.propsAny, v -> c.propsAny = v,
+                "With prop hunt on: hiders can pick ANY block or mob, ender dragon included, with a search box. "
+                        + "Off: a short list of common blocks and animals.");
         toggle("Shrinking zone", c.shrink, v -> c.shrink = v,
                 "A circle around the area shrinks during the seek phase. Outside it counts as out of the area.");
         cycleInt("Zone shrinks to", new int[]{20, 30, 40, 50, 60}, () -> c.shrinkTo, v -> c.shrinkTo = v, false, null,
@@ -299,14 +302,16 @@ public class HostSettingsScreen extends com.hideandseek.compat.CompatScreen {
     private void initPresets(Settings c, int top) {
         int bw = Math.min(190, (width - 24) / 2);
         int x = width / 2 - bw - 3, x2 = width / 2 + 3;
-        int y = top;
-        for (String name : Presets.BUILT_IN) {
-            addDrawableChild(ButtonWidget.builder(Text.literal("Load: " + name), b -> {
+        // built-in presets: two narrow columns, so all of them fit
+        int half = (bw - 3) / 2, rows = (Presets.BUILT_IN.size() + 1) / 2;
+        for (int i = 0; i < Presets.BUILT_IN.size(); i++) {
+            String name = Presets.BUILT_IN.get(i);
+            int bx = x + (i / rows) * (half + 3), by = top + (i % rows) * 23;
+            addDrawableChild(ButtonWidget.builder(Text.literal(name), b -> {
                 Presets.apply(c, Presets.builtIn(name));
                 Hud.toast("Loaded the " + name + " preset.", 0xFF81C784);
                 changed();
-            }).dimensions(x, y, bw, 20).tooltip(Tooltip.of(Text.literal(Presets.describe(name)))).build());
-            y += 23;
+            }).dimensions(bx, by, half, 20).tooltip(Tooltip.of(Text.literal(Presets.describe(name)))).build());
         }
         int sy = top;
         for (String name : Presets.savedNames()) {

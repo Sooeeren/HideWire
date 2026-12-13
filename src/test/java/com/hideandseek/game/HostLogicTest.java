@@ -125,7 +125,7 @@ class HostLogicTest {
         assertEquals(1, st.seekerIds.size());
         PlayerEntry seeker = st.player(st.seekerIds.get(0));
         assertEquals(Role.SEEKER, seeker.role);
-        assertEquals(st.settings.ballAmmo, seeker.balls);
+        assertTrue(seeker.balls < 0, "unlimited tag balls by default");
         List<PlayerEntry> hiders = new ArrayList<>();
         for (PlayerEntry q : st.players) if (q.role == Role.HIDER) hiders.add(q);
         assertEquals(2, hiders.size(), "the host referees, so 3 players: 1 seeker, 2 hiders");

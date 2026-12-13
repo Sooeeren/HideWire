@@ -144,7 +144,8 @@ public final class HideAndSeekClient implements ClientModInitializer {
                 && s.state.players.size() >= 2 && devTicks % 20 == 0) {
             var c = s.state.settings;
             // -Dhideandseek.preset=Party : start from a built-in preset (powerups come every 15 s)
-            String preset = System.getProperty("hideandseek.preset");
+            String preset = System.getProperty("hideandseek.preset"); // "Prop_hunt" = "Prop hunt"
+            if (preset != null) preset = preset.replace('_', ' ');
             if (preset != null) {
                 com.hideandseek.ui.Presets.apply(c, com.hideandseek.ui.Presets.builtIn(preset));
                 c.powerupEvery = 15;
@@ -225,6 +226,31 @@ public final class HideAndSeekClient implements ClientModInitializer {
             }
             if (devPropTicks % 300 == 250) devShot(mc, "hns-props-" + devPropTicks / 300);
         }
+        // -Dhideandseek.shotui=true : screenshots of the disguise picker and taunt wheel (hider), a prop-sound taunt,
+        // and Auto layout in the map editor (seeker)
+        if (Boolean.getBoolean("hideandseek.shotui") && s != null && s.state.phase == Phase.SEEK) {
+            devUiTicks++;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (!s.state.isSeeker(s.selfId)) {
+                if (devUiTicks == 100) mc.setScreen(new com.hideandseek.ui.DisguiseScreen());
+                if (devUiTicks == 130) devShot(mc, "hns-ui-disguise");
+                if (devUiTicks == 135) mc.setScreen(new com.hideandseek.ui.TauntScreen());
+                if (devUiTicks == 165) devShot(mc, "hns-ui-taunt");
+                if (devUiTicks == 170) {
+                    mc.setScreen(null);
+                    LOG.info("Dev hook: prop sound taunt");
+                    s.request(Msg.TAUNT_REQ, Map.of("s", com.hideandseek.game.Taunts.PROP));
+                }
+            } else if (com.hideandseek.map.PackManager.getActive() != null) {
+                if (devUiTicks == 400) {
+                    var ed = new com.hideandseek.ui.MapEditorScreen(null, com.hideandseek.map.PackManager.getActive());
+                    mc.setScreen(ed);
+                    ed.autoLayout();
+                }
+                if (devUiTicks == 440) devShot(mc, "hns-ui-autolayout");
+                if (devUiTicks == 445) mc.setScreen(null);
+            }
+        }
         // -Dhideandseek.autochat=TEXT : send TEXT to the party chat once we're in the room
         String chat = System.getProperty("hideandseek.autochat");
         if (chat != null && !devChatted && s != null && s.hasSnapshot() && devTicks > 300) {
@@ -240,7 +266,7 @@ public final class HideAndSeekClient implements ClientModInitializer {
     }
 
     private boolean devDisguised;
-    private int devPropTicks;
+    private int devPropTicks, devUiTicks;
     private Phase devPhase;
     private int devPhaseTicks;
 

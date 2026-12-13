@@ -19,6 +19,7 @@ public abstract class EntityRenderDispatcherMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void hideandseek$ghost(Entity entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
         if (PowerupClient.hiddenGhost(entity)) cir.setReturnValue(false);
+        else if (Props.alwaysRender(entity)) cir.setReturnValue(true); // a dragon is bigger than the player's hitbox
     }
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)

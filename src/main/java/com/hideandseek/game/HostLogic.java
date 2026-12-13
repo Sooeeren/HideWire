@@ -916,7 +916,7 @@ public final class HostLogic {
                 if (p == null || !st.settings.props || p.role != Role.HIDER || p.found) return;
                 if (st.phase != Phase.HIDE && st.phase != Phase.SEEK && st.phase != Phase.GATHER && st.phase != Phase.PICK_AREA) return;
                 String d = e.s("id");
-                if (!Props.allowed(d)) return;
+                if (!Props.allowed(d, st.settings.propsAny)) return;
                 p.disguise = d;
                 dirty = true;
             }
@@ -1027,7 +1027,7 @@ public final class HostLogic {
                 if (now - used[idx] < Taunts.cooldownMs(idx) - 500) return; // that taunt is still cooling down
                 used[idx] = now;
                 lastTaunt.put(from, now);
-                s.broadcast(Msg.TAUNT, Map.of("name", p.name, "s", idx, "x", at[0], "y", at[1], "z", at[2]), null);
+                s.broadcast(Msg.TAUNT, tauntBody(p, idx, at, false), null);
                 p.stats.taunts++;
                 if (st.settings.tauntPoints) {
                     double d = nearestSeekerDist(at);
@@ -1254,7 +1254,7 @@ public final class HostLogic {
                             "x", target[0], "y", target[1], "z", target[2], "yaw", e.d("yaw") + 180), null);
                 } else {
                     int idx = new int[]{3, 5, 7}[rnd.nextInt(3)]; // a loud one
-                    s.broadcast(Msg.TAUNT, Map.of("name", p.name, "s", idx, "x", target[0], "y", target[1], "z", target[2]), null);
+                    s.broadcast(Msg.TAUNT, tauntBody(p, idx, target, false), null);
                 }
             }
             default -> {
@@ -1510,9 +1510,21 @@ public final class HostLogic {
             if (p.role != Role.HIDER || p.found) continue;
             double[] pos = lastPos.get(p.id);
             if (pos == null) continue;
-            s.broadcast(Msg.TAUNT, Map.of("name", p.name, "s", rnd.nextInt(Taunts.COUNT),
-                    "x", pos[0], "y", pos[1], "z", pos[2], "forced", true), null);
+            s.broadcast(Msg.TAUNT, tauntBody(p, rnd.nextInt(Taunts.COUNT), pos, true), null);
         }
+    }
+
+    /** A taunt for everyone: who, which sound, where, and their disguise (for the Prop sound taunt). */
+    private Map<String, Object> tauntBody(PlayerEntry p, int idx, double[] at, boolean forced) {
+        Map<String, Object> b = new HashMap<>();
+        b.put("name", p.name);
+        b.put("s", idx);
+        b.put("x", at[0]);
+        b.put("y", at[1]);
+        b.put("z", at[2]);
+        if (forced) b.put("forced", true);
+        if (p.disguise != null && st().settings.props) b.put("d", p.disguise);
+        return b;
     }
 
     // ------------------------------------------------------------------ hiding spots

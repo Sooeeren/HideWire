@@ -52,7 +52,7 @@ public final class Settings {
     public boolean hostPlays = true;
 
     /** Tag balls a seeker holds (0 = unlimited, only the short cooldown) and seconds until a used one comes back. */
-    public int ballAmmo = 3;
+    public int ballAmmo = 0; // 0 = unlimited
     public int ballRecharge = 20;
     /** Taunts score points: louder ones and a nearer seeker score more. */
     public boolean tauntPoints = true;
@@ -71,6 +71,8 @@ public final class Settings {
     public int checkpointSeconds = 90;
     /** Prop hunt: hiders can disguise as a block or animal. */
     public boolean props;
+    /** Prop hunt: any block or mob in the game (ender dragon included), not just the short list. */
+    public boolean propsAny;
     /** A circle around the area shrinks during the seek phase, to shrinkTo percent of its size. */
     public boolean shrink;
     public int shrinkTo = 40;

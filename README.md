@@ -28,7 +28,7 @@ The server never sees any of it, and **nobody has to open a router port**.
 
 🎡 **Seeker wheel**: everyone sees the same spin, with fair odds that grow each round you dodge it
 
-🗺️ **Area maps**: record a top-down map of any server, draw play zones, vote on where to play
+🗺️ **Area maps**: record a top-down map of any server, draw play zones or let **Auto layout** make them, vote on where to play
 
 ⏱️ **Phases & timers**: travel, hide, seek, with a HUD you can drag wherever you like
 
@@ -45,7 +45,7 @@ The server never sees any of it, and **nobody has to open a router port**.
 
 📣 **Taunts**: hiders play sounds at their real position (`G`)
 
-🧟 **Five modes**: normal, infection, sardines, red vs blue teams and hot potato, plus prop disguises and a shrinking zone
+🧟 **Five modes**: normal, infection, sardines, red vs blue teams and hot potato, plus prop hunt (turn into any block or mob, even an ender dragon) and a shrinking zone
 
 🔒 **No port forwarding**: encrypted, signed messages over a relay, automatic host handover and map sharing
 
@@ -99,12 +99,12 @@ Rebindable under **Options → Controls → Hide & Seek**.
 | `R` | Throw the tag ball (seekers) |
 | `Y` | Party chat: only players in your room see it (or type `/hc <message>`) |
 | `V` | Use a powerup (when the host turned powerups on) |
-| `P` | Disguise as a block or mob (hiders, when *Prop disguises* is on) |
+| `P` | Disguise as a block or mob (hiders, when *Prop hunt disguises* is on; with *Disguise as anything*, search every block and mob) |
 | `J` | Your tasks: coins, checkpoints and the wiring puzzle |
 
 ## 🚀 Quick start
 
-1. **Make a map pack once per server.** Press `H`, type a name (e.g. `Bob's City`) and click **Create**. Click **Record map** and fly or walk over the play areas; the mod draws a top-down map from the chunks you load. Then click **Edit map** and draw your zones.
+1. **Make a map pack once per server.** Press `H`, type a name (e.g. `Bob's City`) and click **Create**. Click **Record map** and fly or walk over the play areas; the mod draws a top-down map from the chunks you load. Then click **Edit map** and draw your zones, or click **Auto layout** in the editor: it fills the space around you with areas in mixed shapes (pick how many and how big), skips ocean, names them after the biome and switches map recording on. Press it again for a new layout; areas you drew yourself are kept.
 2. **Host:** `H` → **Host a new room** → **Copy room code** and send it to your friends.
 3. **Friends:** `H` → paste the code → **Join room**.
 4. **Host:** pick the map pack, tweak **Game settings...** if you like, then **▶ Start round**.
@@ -170,7 +170,7 @@ The host can turn on **powerups** under **Game settings → Extras**: earned fro
 
 **Tasks** (`J`): collect coins spread over the area, or solve a short wiring puzzle (which makes noise while you're at it). **Points**: finding hiders, surviving, taunting while a seeker is close, coins, tasks and tag-ball hits all score. The lobby shows everyone's score for the session; it's saved per room code and comes back when the host opens the same code again. When you leave, you get a summary with everyone's stats.
 
-The tag ball has **ammo** (3 by default), and a used ball comes back after 20 s. Taunts have their own cooldown: louder ones take longer and score more.
+Tag balls are **unlimited** by default; the host can give seekers a limited number (*Tag balls*), and a used ball then comes back after 20 s. There are 14 **taunts** (`G`), each with its own cooldown: louder ones take longer and score more. **Prop sound** makes your disguise's own noise: a pig oinks, a dragon growls, a barrel clunks.
 
 <details>
 <summary><b>📺 On screen during a round</b></summary>
@@ -222,7 +222,7 @@ Host: `H` → **Game settings** → **Mode**
 | **Teams** | red and blue both hide and hunt each other; tagged players are out | – | the team with more points (or the last team standing) wins |
 | **Hot potato** | the tagger hands over "it"; no tag-backs for 5 s | – | whoever is "it" when the timer ends loses |
 
-More options for any mode: **several seekers** (the wheel spins once per seeker), **prop disguises** (hiders look like a block or mob, `P`), a **shrinking zone** that closes in during seek, and a **ready check** before the round starts. **Presets** save and load a whole set of rules; Classic, Party, Quick round and Big group are built in.
+More options for any mode: **several seekers** (the wheel spins once per seeker), **prop hunt** (hiders look like a block or mob, `P`; turn on *Disguise as anything* for every block and mob in the game, ender dragon included), a **shrinking zone** that closes in during seek, and a **ready check** before the round starts. **Presets** save and load a whole set of rules. Built in: Classic, Party, Quick round, Big group, Prop hunt, Infection, Sardines, Team battle, Hot potato and Chaos (everything on).
 
 Players who join mid-round, and hiders who are out, **spectate**: they see everyone outlined and can cycle through players with the arrow keys.
 
@@ -318,9 +318,11 @@ Each supported version has a file in `versions/`. Code that differs between Mine
 | `-Dhideandseek.autoscreens=true` | open the wheel/map on the title screen and save screenshots |
 | `-Dhideandseek.stageSeconds=20` | seek events every 20 s instead of 5 min |
 | `-Dhideandseek.nograb=true` | never capture the mouse cursor (handy while you keep working) |
-| `-Dhideandseek.preset=Party` | with `autostart`: start from a built-in preset (powerups every 15 s) |
+| `-Dhideandseek.preset=Party` | with `autostart`: start from a built-in preset (powerups every 15 s); write spaces as `_`, e.g. `Prop_hunt` |
 | `-Dhideandseek.autopowerup=true` | as a hider, use every powerup right away |
-| `-Dhideandseek.autodisguise=block:barrel` | as a hider, disguise once the seek phase starts |
+| `-Dhideandseek.autodisguise=block:barrel` | as a hider, disguise once the seek phase starts (`mob:ender_dragon` works with *Disguise as anything*) |
+| `-Dhideandseek.shotprops=true` | as a seeker, walk up to a hider every 15 s and save a screenshot |
+| `-Dhideandseek.shotui=true` | screenshots of the disguise picker, the taunt wheel and Auto layout |
 
 `gradlew test` runs the unit tests (area geometry, encryption, replay checks, seek events and whole rounds of every mode through a fake room).
 

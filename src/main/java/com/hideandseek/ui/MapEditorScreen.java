@@ -99,7 +99,7 @@ public class MapEditorScreen extends com.hideandseek.compat.CompatScreen {
         int px = width - panelW - 4, y = 28;
         addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close()).dimensions(px, 4, panelW, 20).build());
         List<Zone> zones = pack.zones;
-        int listRows = selected == null ? Math.max(1, (height - 60) / 20) : Math.max(1, (height - 200) / 20);
+        int listRows = selected == null ? Math.max(1, (height - 110) / 20) : Math.max(1, (height - 200) / 20);
         listScroll = Math.max(0, Math.min(listScroll, zones.size() - listRows));
         for (int i = listScroll; i < Math.min(zones.size(), listScroll + listRows); i++) {
             Zone z = zones.get(i);
@@ -110,6 +110,24 @@ public class MapEditorScreen extends com.hideandseek.compat.CompatScreen {
             }).dimensions(px, y, panelW, 18).build();
             addDrawableChild(b);
             y += 20;
+        }
+        if (selected == null) { // auto layout, at the bottom of the panel
+            int ay = height - 62, half = (panelW - 2) / 2;
+            addDrawableChild(ButtonWidget.builder(Text.literal("Auto layout"), b -> autoLayout())
+                    .dimensions(px, ay, panelW, 18)
+                    .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(
+                            "Fill the space around you with " + autoCount + " areas of about " + autoSize + " blocks, in mixed shapes. "
+                                    + "Skips ocean, names them after the biome and turns map recording on. "
+                                    + "Press again for a new layout (only auto-made areas are replaced).")))
+                    .build());
+            addDrawableChild(ButtonWidget.builder(Text.literal(autoCount + " areas"), b -> {
+                autoCount = autoCount == 4 ? 6 : autoCount == 6 ? 9 : autoCount == 9 ? 12 : 4;
+                clearAndInit();
+            }).dimensions(px, ay + 20, half, 18).build());
+            addDrawableChild(ButtonWidget.builder(Text.literal(autoSize + " blocks"), b -> {
+                autoSize = autoSize == 40 ? 60 : autoSize == 60 ? 80 : autoSize == 80 ? 120 : autoSize == 120 ? 160 : 40;
+                clearAndInit();
+            }).dimensions(px + half + 2, ay + 20, panelW - half - 2, 18).build());
         }
         if (selected != null) {
             y += 6;
@@ -166,6 +184,42 @@ public class MapEditorScreen extends com.hideandseek.compat.CompatScreen {
     }
 
     private int[] tbw;
+    private static int autoCount = 6, autoSize = 80;
+
+    /** Auto layout: areas around the player, replacing earlier auto-made ones. */
+    public void autoLayout() {
+        if (client == null || client.player == null || client.world == null) return;
+        var world = client.world;
+        snapshot();
+        pack.zones.removeIf(z -> z.auto);
+        java.util.function.Function<int[], net.minecraft.registry.entry.RegistryEntry<net.minecraft.world.biome.Biome>> biomeAt = c -> {
+            if (!world.getChunkManager().isChunkLoaded(c[0] >> 4, c[1] >> 4)) return null; // unknown out there
+            int y = world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, c[0], c[1]);
+            return world.getBiome(new net.minecraft.util.math.BlockPos(c[0], y, c[1]));
+        };
+        List<Zone> made = com.hideandseek.map.AutoLayout.generate((int) client.player.getX(), (int) client.player.getZ(),
+                autoCount, autoSize, System.nanoTime(),
+                c -> {
+                    var b = biomeAt.apply(c);
+                    return b == null || !(b.isIn(net.minecraft.registry.tag.BiomeTags.IS_OCEAN) || b.isIn(net.minecraft.registry.tag.BiomeTags.IS_DEEP_OCEAN));
+                },
+                c -> {
+                    var b = biomeAt.apply(c);
+                    if (b == null) return null;
+                    return b.getKey().map(k -> Text.translatable("biome." + k.getValue().getNamespace() + "." + k.getValue().getPath()).getString()).orElse(null);
+                }, new java.util.ArrayList<>(pack.zones)); // keep clear of the areas you drew
+        for (Zone z : made) {
+            z.id = pack.nextId++;
+            pack.zones.add(z);
+        }
+        if (!TileRecorder.isActive()) {
+            PackManager.setActive(pack.name);
+            TileRecorder.setActive(true);
+        }
+        view.fit(pack.zones);
+        Hud.toast(made.size() + " areas made. Walk or fly around to record the map; Save when you like it.", 0xFF81C784);
+        clearAndInit();
+    }
 
     private void addTool(int x, int w, String label, Tool t) {
         ButtonWidget b = ButtonWidget.builder(Text.literal(tool == t ? "\u00A7e" + label : label), btn -> {

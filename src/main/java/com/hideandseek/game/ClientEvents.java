@@ -42,7 +42,7 @@ public final class ClientEvents {
             case Msg.PONG -> s.onPong(e);
             case Msg.TOAST -> Hud.toast(e.s("text"), e.i("color", 0xFFFFFFFF));
             case Msg.TAUNT -> {
-                Taunts.play(e.i("s", 0), e.d("x"), e.d("y"), e.d("z"));
+                Taunts.play(e.i("s", 0), e.d("x"), e.d("y"), e.d("z"), e.s("d"));
                 if (!e.bool("sonar")) {
                     Hud.toast((e.bool("forced") ? "\u266A Forced taunt: " : "\u266A ") + e.s("name") + " taunted!", 0xFFCE93D8);
                 }

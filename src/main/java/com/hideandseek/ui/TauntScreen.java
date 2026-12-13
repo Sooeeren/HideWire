@@ -56,7 +56,7 @@ public class TauntScreen extends com.hideandseek.compat.CompatScreen {
     }
 
     private float radius() {
-        return Math.min(width, height) * 0.36f;
+        return Math.min(width, height) * 0.30f;
     }
 
     private int sliceAt(double mx, double my) {
@@ -110,16 +110,24 @@ public class TauntScreen extends com.hideandseek.compat.CompatScreen {
                 RenderUtil.slice(ctx, cx, cy, r, a0, a0 + (a1 - a0) * frac, 0x90000000);
             }
             double mid = i * step;
-            int tx = (int) (cx + Math.sin(mid) * r * 0.68), ty = (int) (cy - Math.cos(mid) * r * 0.68);
-            ctx.drawCenteredTextWithShadow(textRenderer, (i + 1) + ". " + Taunts.NAMES[i], tx, ty - 8, 0xFFFFFFFF);
-            String sub = left > 0 ? (left / 1000 + 1) + "s" : "♪".repeat(tier) + (points ? "  +" + tier + "pt" : "");
-            ctx.drawCenteredTextWithShadow(textRenderer, sub, tx, ty + 3, left > 0 ? 0xFFAAAAAA : 0xFFFFE082);
+            // inside the slice: the number and the cooldown or loudness
+            int tx = (int) (cx + Math.sin(mid) * r * 0.66), ty = (int) (cy - Math.cos(mid) * r * 0.66);
+            String sub = left > 0 ? (left / 1000 + 1) + "s" : "♪".repeat(tier);
+            ctx.drawCenteredTextWithShadow(textRenderer, i < 9 ? String.valueOf(i + 1) : "", tx, ty - 8, 0xFFFFFFFF);
+            ctx.drawCenteredTextWithShadow(textRenderer, sub, tx, ty + 2, left > 0 ? 0xFFAAAAAA : 0xFFFFE082);
+            // outside the wheel: the name, like numbers on a clock
+            double sx = Math.sin(mid), sy = -Math.cos(mid);
+            int lx = (int) (cx + sx * (r + 8)), ly = (int) (cy + sy * (r + 8)) - 4;
+            String name = Taunts.NAMES[i] + (points ? " +" + tier : "");
+            int col = i == hovered ? 0xFFFFFF55 : 0xFFFFFFFF;
+            if (sx > 0.2) ctx.drawTextWithShadow(textRenderer, name, lx, ly, col);
+            else if (sx < -0.2) ctx.drawTextWithShadow(textRenderer, name, lx - textRenderer.getWidth(name), ly, col);
+            else ctx.drawCenteredTextWithShadow(textRenderer, name, lx, sy < 0 ? ly - 4 : ly + 4, col);
         }
         RenderUtil.circle(ctx, cx, cy, r * 0.28f, 0xC0101010);
         String msg = canTaunt() ? "Taunt!" : "Hiders only";
         ctx.drawCenteredTextWithShadow(textRenderer, msg, (int) cx, (int) cy - 4, 0xFFCE93D8);
-        String help = points ? "Louder taunts score more, and ×2-×4 when a seeker is close. Each has its own cooldown."
-                : "Pick a taunt. Everyone nearby hears it where you are.";
+        String help = points ? "Louder taunts score more, x2-x4 near a seeker." : "Everyone nearby hears it where you are.";
         ctx.drawCenteredTextWithShadow(textRenderer, help, width / 2, height - 20, 0xFFAAAAAA);
     }
 }
