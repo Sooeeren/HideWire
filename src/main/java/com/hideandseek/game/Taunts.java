@@ -10,6 +10,26 @@ import net.minecraft.sound.SoundEvents;
 public final class Taunts {
     public static final String[] NAMES = {"Meow", "Cluck", "Oink", "Goat scream", "Villager", "Firework", "Teleport", "Bell"};
     public static final int COUNT = NAMES.length;
+    /** How loud each taunt is: 1 quiet, 2 medium, 3 loud. Louder carries further, scores more and waits longer. */
+    public static final int[] TIER = {1, 1, 1, 3, 2, 3, 2, 3};
+
+    public static int tier(int i) {
+        return TIER[Math.floorMod(i, COUNT)];
+    }
+
+    /** Cooldown per taunt, in ms. */
+    public static long cooldownMs(int i) {
+        return switch (tier(i)) {
+            case 1 -> 8_000;
+            case 2 -> 20_000;
+            default -> 40_000;
+        };
+    }
+
+    /** Points multiplier for the distance to the nearest seeker. */
+    public static int closeness(double seekerDist) {
+        return seekerDist < 12 ? 4 : seekerDist < 25 ? 3 : seekerDist < 50 ? 2 : 1;
+    }
 
     private Taunts() { }
 
@@ -30,7 +50,20 @@ public final class Taunts {
     public static void play(int i, double x, double y, double z) {
         ClientWorld w = MinecraftClient.getInstance().world;
         if (w == null) return;
-        w.playSound(x, y, z, sound(i), SoundCategory.PLAYERS, 4.0f, 1.0f, false);
+        if (i == -2) { // someone is doing the wiring puzzle
+            w.playSound(x, y, z, SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), SoundCategory.PLAYERS, 2.5f, 0.5f + w.random.nextFloat(), false);
+            return;
+        }
+        if (i < 0) { // sonar ping
+            w.playSound(x, y, z, SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), SoundCategory.PLAYERS, 3.0f, 1.8f, false);
+            return;
+        }
+        float volume = switch (tier(i)) {
+            case 1 -> 2.5f;
+            case 2 -> 4.0f;
+            default -> 7.0f;
+        };
+        w.playSound(x, y, z, sound(i), SoundCategory.PLAYERS, volume, 1.0f, false);
         for (int k = 0; k < 8; k++) {
             w.addParticle(ParticleTypes.NOTE, x + (w.random.nextDouble() - 0.5) * 1.5, y + 2.0 + w.random.nextDouble(),
                     z + (w.random.nextDouble() - 0.5) * 1.5, w.random.nextDouble(), 0, 0);

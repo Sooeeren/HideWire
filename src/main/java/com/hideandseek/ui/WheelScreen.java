@@ -110,12 +110,14 @@ public class WheelScreen extends com.hideandseek.compat.CompatScreen {
         long now = s == null ? 0 : s.hostNow();
         float t = preview != null ? 0 : Math.max(0, Math.min(1, (now - sp.startAt) / (float) sp.durationMs));
         float rot = preview != null ? (System.currentTimeMillis() % 36000) / 100f : sp.totalRotation() * ease(t);
-        boolean weighted = sp.weights != null && "seeker".equals(sp.kind);
+        boolean weighted = sp.weights != null && !"zone".equals(sp.kind);
         Settings settings = s == null ? null : s.state.settings;
         Identifier picture = settings == null ? null : WheelArt.texture(settings);
 
         String title = preview != null ? "Wheel preview (Esc to go back)"
-                : "seeker".equals(sp.kind) ? "Who will be the seeker?" : "Which area will we play in?";
+                : "sardine".equals(sp.kind) ? "Who hides (everyone else seeks)?"
+                : "seeker".equals(sp.kind) ? (s != null && s.state.seekerIds.size() > 0 ? "Who will be the next seeker?" : "Who will be the seeker?")
+                : "Which area will we play in?";
         ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFFFF);
 
         float cx = width / 2f, cy = height / 2f + 6;
@@ -195,7 +197,7 @@ public class WheelScreen extends com.hideandseek.compat.CompatScreen {
                 ClientEvents.ui(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.0f);
             }
             String result = sp.labels.get(sp.winner);
-            String text = "seeker".equals(sp.kind) ? result + " is the seeker!" : "Area: " + result;
+            String text = "sardine".equals(sp.kind) ? result + " hides!" : "seeker".equals(sp.kind) ? result + " is a seeker!" : "Area: " + result;
             float scale = Math.min(2f, (width - 24f) / Math.max(1, textRenderer.getWidth(text)));
             int tw = (int) (textRenderer.getWidth(text) * scale);
             ctx.fill(width / 2 - tw / 2 - 8, height - 30, width / 2 + tw / 2 + 8, height - 6, 0xD0000000);

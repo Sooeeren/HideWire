@@ -12,11 +12,14 @@ public final class SeekerGlow {
 
     /** Seekers glow red; from seek stage 4, sneaking hiders glow yellow. */
     public static boolean shouldGlow(Entity entity) {
-        return isSeeker(entity) || (entity instanceof PlayerEntity pl && StageClient.sneakGlow(pl));
+        return isSeeker(entity) || (entity instanceof PlayerEntity pl && StageClient.sneakGlow(pl))
+                || PowerupClient.xrayOutline(entity) || Spectate.outline(entity);
     }
 
     public static int colorFor(Entity entity) {
-        return isSeeker(entity) ? COLOR : StageClient.SNEAK_COLOR;
+        if (isSeeker(entity)) return COLOR;
+        if (PowerupClient.xrayOutline(entity) || Spectate.outline(entity)) return 0x40C4FF;
+        return StageClient.SNEAK_COLOR;
     }
 
     private static boolean isSeeker(Entity entity) {

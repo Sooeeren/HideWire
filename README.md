@@ -39,11 +39,15 @@ The server never sees any of it, and **nobody has to open a router port**.
 
 ❄️ **Tag ball**: seekers throw a mod-only snowball (`R`) to tag hiders from range
 
-📸 **Seek events**: every 5 minutes, an area split, photo hints, then no sneaking
+📸 **Seek events**: every 5 minutes something happens: an area split, a bounty, checkpoints, a capture zone...
+
+✨ **Powerups & tasks**: decoys, smoke, ghost mode, x-ray, sonar, coins and a wiring puzzle (optional)
 
 📣 **Taunts**: hiders play sounds at their real position (`G`)
 
-🔒 **No port forwarding**: encrypted relay, automatic host handover, automatic map sharing
+🧟 **Five modes**: normal, infection, sardines, red vs blue teams and hot potato, plus prop disguises and a shrinking zone
+
+🔒 **No port forwarding**: encrypted, signed messages over a relay, automatic host handover and map sharing
 
 </td>
 </tr>
@@ -94,6 +98,9 @@ Rebindable under **Options → Controls → Hide & Seek**.
 | `G` | Taunt (hiders, during the seek phase) |
 | `R` | Throw the tag ball (seekers) |
 | `Y` | Party chat: only players in your room see it (or type `/hc <message>`) |
+| `V` | Use a powerup (when the host turned powerups on) |
+| `P` | Disguise as a block or mob (hiders, when *Prop disguises* is on) |
+| `J` | Your tasks: coins, checkpoints and the wiring puzzle |
 
 ## 🚀 Quick start
 
@@ -128,18 +135,42 @@ Rebindable under **Options → Controls → Hide & Seek**.
 | 🧭 **Travel** | A big arrow and distance point to the area. Hiding starts when the travel timer ends (default 1 min) or as soon as everyone is inside. The host can start it early. Can be turned off. |
 | 🙈 **Hide** | The seeker's screen goes black and their movement is frozen. Hiders get the timer. |
 | 🔍 **Seek** | Seekers tag hiders by hitting them or with the tag ball. Hiders can taunt. Optional forced taunts every N minutes. |
-| 🏁 **Round over** | Results, then back to the lobby. |
+| 🏁 **Round over** | Results, highlights (longest hidden, closest call, longest tag-ball hit, most points) and a map with everyone's paths and hiding spots, then back to the lobby. |
 
 ### Seek events
 
-With **Seek events** on (default, host setting), something happens every 5 minutes of the seek phase:
+With **Seek events** on (default), something happens every few minutes of the seek phase (default 5). The host picks which events, in which order, and how often under **Game settings → Events**, or lets the mod pick a few at random each round. The default order is the first four:
 
-| After | Event |
-|:---:|---|
-| 5 min | **Area split**: the area is cut in two, shown on the map and in the world with a gold wall |
-| 10 min | **3rd-person pic**: a reminder to share a third-person screenshot |
-| 15 min | **1st-person pic**: now a first-person one |
-| 20 min | **Distances, no sneak**: sneaking hiders glow yellow for everyone |
+| Event | What happens |
+|---|---|
+| **Area split** | The area is cut in two, shown on the map and in the world with a gold wall; seekers see which half each hider is in |
+| **3rd-person pic** | A reminder to share a third-person screenshot |
+| **1st-person pic** | Now a first-person one |
+| **Distances, no sneak** | Everyone sees their own rounded distances to the others; sneaking hiders glow |
+| **Everyone taunts** | Every hider plays a taunt at once |
+| **Checkpoints** | Hiders must visit some beacons before a deadline or get revealed; reward: a powerup |
+| **Capture zone** | A circle appears; a hider who stands in it for 20 s gets points and a powerup |
+| **Bounty** | One hider is worth double |
+| **Seeker beacon** | The first seeker to reach it sets off a sonar ping |
+| **Sonar ping** | Every hider makes a short sound where they are |
+
+### Powerups, tasks and points
+
+The host can turn on **powerups** under **Game settings → Extras**: earned from tasks, or handed out on a timer. You hold two at most and use them with `V`.
+
+| Hiders | Seekers |
+|---|---|
+| **Ghost**: invisible to seekers for 8 s | **Sonar**: every hider makes a sound |
+| **Decoy**: a copy of you that seekers can waste a tag on | **Heartbeat**: beats faster the closer a hider is |
+| **Ventriloquist**: a taunt up to 30 blocks away | **X-ray**: hiders outlined through walls for 3 s |
+| **Smoke bomb**: blinds seekers who walk in | **Footprints**: where hiders walked in the last 30 s |
+| **Shield**: the next tag within 10 s doesn't count | **Scatter shot**: 5 tag balls in a cone |
+| **Radar**: which way the nearest seeker is | **Scanner**: how many hiders are within 40 blocks |
+| **Slow**: seekers move at 60% speed for 5 s | |
+
+**Tasks** (`J`): collect coins spread over the area, or solve a short wiring puzzle (which makes noise while you're at it). **Points**: finding hiders, surviving, taunting while a seeker is close, coins, tasks and tag-ball hits all score. The lobby shows everyone's score for the session; it's saved per room code and comes back when the host opens the same code again. When you leave, you get a summary with everyone's stats.
+
+The tag ball has **ammo** (3 by default), and a used ball comes back after 20 s. Taunts have their own cooldown: louder ones take longer and score more.
 
 <details>
 <summary><b>📺 On screen during a round</b></summary>
@@ -187,6 +218,13 @@ Host: `H` → **Game settings** → **Mode**
 |---|---|---|---|
 | **Normal** | they're out and spectate | everyone is found | the timer runs out |
 | **Infection** | they become a seeker | everyone is infected | someone survives the timer |
+| **Sardines** | one player hides, everyone else seeks; whoever finds the hider hides with them | – | the last seeker still looking loses |
+| **Teams** | red and blue both hide and hunt each other; tagged players are out | – | the team with more points (or the last team standing) wins |
+| **Hot potato** | the tagger hands over "it"; no tag-backs for 5 s | – | whoever is "it" when the timer ends loses |
+
+More options for any mode: **several seekers** (the wheel spins once per seeker), **prop disguises** (hiders look like a block or mob, `P`), a **shrinking zone** that closes in during seek, and a **ready check** before the round starts. **Presets** save and load a whole set of rules; Classic, Party, Quick round and Big group are built in.
+
+Players who join mid-round, and hiders who are out, **spectate**: they see everyone outlined and can cycle through players with the arrow keys.
 
 > [!TIP]
 > **Seekers always glow red** for everyone with the mod, from the wheel result until the round ends. Newly infected players start glowing too.
@@ -199,7 +237,7 @@ Host: `H` → **Game settings** → **Mode**
   Host ──────┘  (only passes messages)  └── Player C
 ```
 
-Everyone connects *outward* to an MQTT relay (default: the free public `tcp://broker.hivemq.com:1883`). The host's PC runs all the game logic. Every message is encrypted with **AES-GCM** using a key derived from the room code, so other users of the public relay can't read anything.
+Everyone connects *outward* to an MQTT relay (default: the free public `tcp://broker.hivemq.com:1883`). The host's PC runs all the game logic. Every message is encrypted with **AES-GCM** using a key derived from the room code (PBKDF2, and the relay topic comes from the same secret, so it doesn't give the code away), so other users of the public relay can't read anything. Each player also signs their messages with their own Ed25519 key, so nobody in a room can act in another player's name, and recorded messages can't be sent again.
 
 If the public relay is down or a network blocks port 1883, change **Relay** in the `H` menu (before joining), e.g. `tcp://broker.emqx.io:1883` or `wss://broker.hivemq.com:8884/mqtt`. Everyone in the room must use the same relay.
 
@@ -238,6 +276,9 @@ When you join, the host's map images download automatically ("Downloading map x/
 | `config/hideandseek/config.json` | relay, active map pack |
 | `config/hideandseek/maps/<pack>/pack.json` | zones (share this to give friends the map) |
 | `config/hideandseek/maps/<pack>/tiles/*.png` | recorded map images |
+| `config/hideandseek/presets/*.json` | your saved game-rule presets |
+| `config/hideandseek/scores/<room>.json` | session scores per room code |
+| `config/hideandseek/identity.key`, `identity-dh.key` | your signing and encryption keys (keep them private) |
 
 </details>
 
@@ -276,6 +317,12 @@ Each supported version has a file in `versions/`. Code that differs between Mine
 | `-Dhideandseek.shotseekmap=true` | as a hider in the seek phase, open the map and save a screenshot |
 | `-Dhideandseek.autoscreens=true` | open the wheel/map on the title screen and save screenshots |
 | `-Dhideandseek.stageSeconds=20` | seek events every 20 s instead of 5 min |
+| `-Dhideandseek.nograb=true` | never capture the mouse cursor (handy while you keep working) |
+| `-Dhideandseek.preset=Party` | with `autostart`: start from a built-in preset (powerups every 15 s) |
+| `-Dhideandseek.autopowerup=true` | as a hider, use every powerup right away |
+| `-Dhideandseek.autodisguise=block:barrel` | as a hider, disguise once the seek phase starts |
+
+`gradlew test` runs the unit tests (area geometry, encryption, replay checks, seek events and whole rounds of every mode through a fake room).
 
 The full design notes are in [PLAN.md](PLAN.md).
 
@@ -283,7 +330,7 @@ The full design notes are in [PLAN.md](PLAN.md).
 
 ## ⚠️ Limits
 
-- It runs on trust: a modified client could cheat. Fine for a friend group.
+- The host decides every tag, signs every message and checks distances, but a modified client can still see what the mod shows it (for example seekers on the map). Fine for a friend group.
 - The map only shows areas someone has recorded. The host shares whatever they have.
 - If every player with the mod leaves, the room ends.
 

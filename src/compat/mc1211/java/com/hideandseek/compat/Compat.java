@@ -51,4 +51,13 @@ public final class Compat {
         for (int i = 0; i + 3 < count; i += 4) buf.vertex(m, xyuv[i], xyuv[i + 1], 0).texture(xyuv[i + 2], xyuv[i + 3]).color(r, g, b, a);
         BufferRenderer.drawWithGlobalProgram(buf.end());
     }
+
+    /** Adds an entity that only exists on this client (decoys, props). */
+    public static void addClientEntity(net.minecraft.client.world.ClientWorld world, net.minecraft.entity.Entity entity) {
+        world.addEntity(entity);
+    }
+
+    public static long windowHandle(MinecraftClient mc) {
+        return mc.getWindow().getHandle();
+    }
 }

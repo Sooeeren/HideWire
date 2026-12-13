@@ -20,6 +20,8 @@ base {
 
 repositories {
     mavenCentral()
+    // ModMenu (optional, compile only): the config button in its mod list
+    maven { url = "https://maven.terraformersmc.com/releases/" }
 }
 
 sourceSets {
@@ -34,6 +36,10 @@ dependencies {
     mappings "net.fabricmc:yarn:${mcProps.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${mcProps.fabric_version}"
+    modCompileOnly("com.terraformersmc:modmenu:${mcProps.modmenu_version}") { transitive = false }
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 
     // MQTT client used to talk to the relay (bundled into the mod jar)
     include(implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5"))
@@ -72,7 +78,8 @@ loom {
             if (project.findProperty('hnsArgs1')) programArgs(project.findProperty('hnsArgs1').toString().split(' '))
         }
         server {
-            runDir = "runserver"
+            // one server folder per Minecraft version, so a newer server never upgrades the test world for an older one
+            runDir = mcProps.minecraft_version == "1.20.4" ? "runserver" : "runserver-${mcProps.minecraft_version}"
         }
         client2 {
             client()
@@ -104,4 +111,8 @@ modrinth {
         required.project "fabric-api"
     }
     debugMode = project.hasProperty('modrinthDryRun')
+}
+
+test {
+    useJUnitPlatform()
 }

@@ -39,12 +39,18 @@ import java.util.Map;
 public final class HideAndSeekClient implements ClientModInitializer {
     public static final String MOD_ID = "hideandseek";
     public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+    /** Mod version without the Minecraft part ("1.9.0", not "1.9.0+mc1.20.1"): rooms work across Minecraft versions. */
+    public static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID)
+            .map(c -> c.getMetadata().getVersion().getFriendlyString().split("\\+")[0]).orElse("?");
 
     public static KeyBinding KEY_MENU;
     public static KeyBinding KEY_TAUNT;
     public static KeyBinding KEY_MAP;
     public static KeyBinding KEY_THROW;
     public static KeyBinding KEY_CHAT;
+    public static KeyBinding KEY_POWERUP;
+    public static KeyBinding KEY_DISGUISE;
+    public static KeyBinding KEY_TASKS;
 
     @Override
     public void onInitializeClient() {
@@ -61,6 +67,12 @@ public final class HideAndSeekClient implements ClientModInitializer {
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.hideandseek"));
         KEY_CHAT = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.chat",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, "category.hideandseek"));
+        KEY_POWERUP = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.powerup",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.hideandseek"));
+        KEY_DISGUISE = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.disguise",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.hideandseek"));
+        KEY_TASKS = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.tasks",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.hideandseek"));
 
         // Party chat: /hc <message> goes to the room only (client command, never sent to the server).
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
@@ -75,17 +87,24 @@ public final class HideAndSeekClient implements ClientModInitializer {
         com.hideandseek.compat.Compat.registerHud(Hud::render);
         com.hideandseek.compat.Compat.registerWorldRender(TagBall::render);
         com.hideandseek.compat.Compat.registerWorldRender(com.hideandseek.game.ZoneWall::render);
+        com.hideandseek.compat.Compat.registerWorldRender(com.hideandseek.game.TaskClient::render);
 
         // Found detection: the seeker hitting a hider tags them.
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!world.isClient || !(entity instanceof PlayerEntity target)) return ActionResult.PASS;
             Session s = Session.get();
             if (s == null) return ActionResult.PASS;
+            if (entity instanceof com.hideandseek.game.DecoyEntity d) { // client-only: never tell the server
+                if (s.state.phase == Phase.SEEK && s.state.hunts(s.state.player(s.selfId))) {
+                    s.request(Msg.FOUND_CLAIM, Map.of("via", "decoy", "decoy", d.decoyId));
+                }
+                return ActionResult.FAIL;
+            }
             GameState st = s.state;
-            if (st.phase != Phase.SEEK || !st.isSeeker(s.selfId)) return ActionResult.PASS;
+            if (st.phase != Phase.SEEK || !st.hunts(st.player(s.selfId))) return ActionResult.PASS;
             PlayerEntry pe = st.player(target.getUuid());
             if (pe == null) pe = st.playerByName(target.getGameProfile().getName());
-            if (pe != null && pe.role == Role.HIDER && !pe.found) {
+            if (st.canTag(st.player(s.selfId), pe)) {
                 s.request(Msg.FOUND_CLAIM, Map.of("id", pe.id.toString(), "name", pe.name, "via", "melee"));
             }
             return ActionResult.PASS;
@@ -95,6 +114,8 @@ public final class HideAndSeekClient implements ClientModInitializer {
             TileRecorder.setActive(false);
             ClientGame.reset();
             TagBall.reset();
+            com.hideandseek.game.PowerupClient.reset();
+            com.hideandseek.game.Props.reset();
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             Session.leaveCurrent();
@@ -122,6 +143,13 @@ public final class HideAndSeekClient implements ClientModInitializer {
         if (start != null && s != null && s.isHost && s.state.phase == Phase.LOBBY && s.state.round == 0
                 && s.state.players.size() >= 2 && devTicks % 20 == 0) {
             var c = s.state.settings;
+            // -Dhideandseek.preset=Party : start from a built-in preset (powerups come every 15 s)
+            String preset = System.getProperty("hideandseek.preset");
+            if (preset != null) {
+                com.hideandseek.ui.Presets.apply(c, com.hideandseek.ui.Presets.builtIn(preset));
+                c.powerupEvery = 15;
+                c.readyCheck = false;
+            }
             c.mode = "infection".equals(start) ? com.hideandseek.game.Settings.Mode.INFECTION : com.hideandseek.game.Settings.Mode.NORMAL;
             c.pickMode = com.hideandseek.game.Settings.PickMode.RANDOM;
             c.gather = false;
@@ -158,6 +186,45 @@ public final class HideAndSeekClient implements ClientModInitializer {
             if (devSeekMapTicks == 100) devShot(mc, "hns-seekmap");
             if (devSeekMapTicks == 105) mc.setScreen(null);
         }
+        // -Dhideandseek.autopowerup=true : as a hider in the seek phase, use every powerup as soon as we get it
+        if (Boolean.getBoolean("hideandseek.autopowerup") && s != null && s.state.phase == Phase.SEEK && devTicks % 40 == 0) {
+            PlayerEntry me = s.state.player(s.selfId);
+            if (me != null && me.role == Role.HIDER && !me.items.isEmpty()) {
+                LOG.info("Dev hook: using powerup {}", me.items.get(0));
+                MinecraftClient.getInstance().player.setPitch(55); // aim at the ground nearby (decoy, ventriloquist)
+                com.hideandseek.ui.PowerupScreen.use(0);
+            }
+        }
+        // -Dhideandseek.autodisguise=block:barrel (or mob:pig) : as a hider in the seek phase, disguise once
+        String disguise = System.getProperty("hideandseek.autodisguise");
+        if (disguise != null && !devDisguised && s != null && s.state.phase == Phase.SEEK && !s.state.isSeeker(s.selfId)) {
+            devDisguised = true;
+            LOG.info("Dev hook: disguising as {}", disguise);
+            s.request(Msg.DISGUISE, Map.of("id", disguise));
+        }
+        // -Dhideandseek.shotprops=true : as a seeker in the seek phase, stand next to the nearest player and screenshot them
+        if (Boolean.getBoolean("hideandseek.shotprops") && s != null && s.state.phase == Phase.SEEK && s.state.isSeeker(s.selfId)) {
+            devPropTicks++;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (devPropTicks % 300 == 200 && mc.player != null) {
+                // by name, so it works even when the hider is too far away to be loaded
+                for (PlayerEntry p : s.state.players) {
+                    if (p.role != Role.HIDER || p.found) continue;
+                    LOG.info("Dev hook: walking up to {}", p.name);
+                    mc.player.networkHandler.sendChatCommand("execute at " + p.name + " run tp @s ~4 ~ ~4");
+                    break;
+                }
+            }
+            if (devPropTicks % 300 == 240 && mc.player != null) {
+                net.minecraft.entity.player.PlayerEntity t = null;
+                for (var pl : mc.world.getPlayers()) if (pl != mc.player && (t == null || mc.player.distanceTo(pl) < mc.player.distanceTo(t))) t = pl;
+                if (t != null) {
+                    mc.player.setYaw((float) Math.toDegrees(Math.atan2(-(t.getX() - mc.player.getX()), t.getZ() - mc.player.getZ())));
+                    mc.player.setPitch(20);
+                }
+            }
+            if (devPropTicks % 300 == 250) devShot(mc, "hns-props-" + devPropTicks / 300);
+        }
         // -Dhideandseek.autochat=TEXT : send TEXT to the party chat once we're in the room
         String chat = System.getProperty("hideandseek.autochat");
         if (chat != null && !devChatted && s != null && s.hasSnapshot() && devTicks > 300) {
@@ -172,6 +239,8 @@ public final class HideAndSeekClient implements ClientModInitializer {
         }
     }
 
+    private boolean devDisguised;
+    private int devPropTicks;
     private Phase devPhase;
     private int devPhaseTicks;
 
@@ -307,6 +376,17 @@ public final class HideAndSeekClient implements ClientModInitializer {
         while (KEY_THROW.wasPressed()) {
             if (s != null) TagBall.throwBall(mc, s);
         }
+        while (KEY_POWERUP.wasPressed()) {
+            if (s != null) mc.setScreen(new com.hideandseek.ui.PowerupScreen());
+        }
+        while (KEY_DISGUISE.wasPressed()) {
+            if (s != null && s.state.settings.props) mc.setScreen(new com.hideandseek.ui.DisguiseScreen());
+            else if (s != null) Hud.toast("The host hasn't turned on prop hunt disguises.", 0xFF888888);
+        }
+        while (KEY_TASKS.wasPressed()) {
+            if (s != null) mc.setScreen(new com.hideandseek.ui.TaskScreen());
+        }
         TagBall.tick(mc, s);
+        com.hideandseek.game.Spectate.tick(mc);
     }
 }

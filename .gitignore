@@ -7,5 +7,7 @@ run/
 dist/
 run2/
 runserver/
+runserver-*/
 *.log
 showcase/
+/logs/

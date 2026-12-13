@@ -13,6 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardInputMixin extends Input {
     @Inject(method = "tick", at = @At("TAIL"))
     private void hideandseek$freezeSeeker(boolean slowDown, float slowDownFactor, CallbackInfo ci) {
+        float f = com.hideandseek.game.PowerupClient.moveFactor();
+        if (f < 1f) { // slow-seeker powerup
+            this.movementForward *= f;
+            this.movementSideways *= f;
+        }
         if (!ClientGame.seekerBlind) return;
         this.movementForward = 0;
         this.movementSideways = 0;

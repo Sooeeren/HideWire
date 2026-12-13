@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * One hide-and-seek room. Either the host (runs the game) or a client (mirrors the host's state).
  * If the host leaves or goes silent, the next player in line takes over the room (host handover).
  */
-public final class Session {
+public final class Session implements com.hideandseek.game.HostLink {
     public static final Gson GSON = new GsonBuilder().create();
     /** How long the host may be silent before the first successor takes over. */
     private static final long TAKEOVER_MS = 15000;
@@ -39,6 +39,7 @@ public final class Session {
     public volatile String status = "Starting...";
 
     private final Crypto crypto;
+    private final ReplayGuard replay = new ReplayGuard();
     private final MqttTransport transport;
     private final Queue<Envelope> inbox = new ConcurrentLinkedQueue<>();
     private boolean gotSnapshot;
@@ -48,6 +49,16 @@ public final class Session {
     private int pings;
     private long clockOffset;
     private long bestRtt = Long.MAX_VALUE;
+
+    // ---- HostLink (what the host logic needs from us)
+    @Override public GameState state() { return state; }
+    @Override public UUID selfId() { return selfId; }
+    @Override public String selfName() { return selfName; }
+    @Override public String code() { return code; }
+    @Override public void localToast(String text, int color) { Hud.toast(text, color); }
+    @Override public String publicKey() { return Identity.publicKey(); }
+    @Override public String dhPublicKey() { return Identity.dhPublicKey(); }
+    @Override public String modVersion() { return HideAndSeekClient.VERSION; }
 
     public static Session get() {
         return current;
@@ -86,7 +97,7 @@ public final class Session {
         ClientGame.reset();
         MapShare.reset();
         WheelArt.reset();
-        this.transport = new MqttTransport(HnsConfig.get().broker, Crypto.topicFor(code), this::onRaw, this::onStatus);
+        this.transport = new MqttTransport(HnsConfig.get().broker, crypto.topic, this::onRaw, this::onStatus);
         if (isHost) {
             host = new HostLogic(this);
             gotSnapshot = true;
@@ -100,12 +111,28 @@ public final class Session {
         status = text;
     }
 
+    /** Relay thread: decrypt, check the signature and drop replays. Which key a player may use is checked in {@link #dispatch}. */
     private void onRaw(byte[] payload) {
-        byte[] plain = crypto.decrypt(payload);
-        if (plain == null) return;
+        long now = System.currentTimeMillis();
+        byte[] signed = crypto.decrypt(payload);
+        byte[] json = Identity.payload(signed);
+        if (json == null) return;
         try {
-            Envelope e = GSON.fromJson(new String(plain, StandardCharsets.UTF_8), Envelope.class);
-            if (e != null && e.t != null && e.f != null) inbox.add(e);
+            Envelope e = GSON.fromJson(new String(json, StandardCharsets.UTF_8), Envelope.class);
+            if (e == null || e.t == null || e.f == null) return;
+            if (!Identity.verify(e.k, signed)) return;
+            if (!replay.firstTime(signed, now)) return;
+            if (!replay.timely(e.f, e.n, e.ts, now)) {
+                HideAndSeekClient.LOG.debug("Dropped stale {} from {}", e.t, e.n);
+                return;
+            }
+            if (e.x != null) {
+                byte[] body = Identity.open(e.d, e.x);
+                if (body == null) return; // sealed for someone else
+                e.b = com.google.gson.JsonParser.parseString(new String(body, StandardCharsets.UTF_8));
+                e.x = null;
+            }
+            inbox.add(e);
         } catch (Exception ex) {
             HideAndSeekClient.LOG.debug("Bad message: {}", ex.getMessage());
         }
@@ -115,6 +142,8 @@ public final class Session {
         Envelope e = new Envelope();
         e.t = type;
         e.f = selfId;
+        e.k = Identity.publicKey();
+        e.d = Identity.dhPublicKey();
         e.n = selfName;
         e.to = to == null ? null : to.toString();
         e.ts = System.currentTimeMillis();
@@ -122,22 +151,61 @@ public final class Session {
         return e;
     }
 
+    /**
+     * Requests that may only ever reach the host: they carry this player's position. They're sealed
+     * with the host's key and dropped if we don't know it yet.
+     */
+    private static final java.util.Set<String> HOST_ONLY = java.util.Set.of(Msg.POS, Msg.OUT, Msg.TAUNT_REQ);
+
+    /** Seals the body for one receiver (X25519), so other room members can't read it. Returns false if it can't. */
+    private boolean seal(Envelope e, UUID receiver) {
+        PlayerEntry r = state.player(receiver);
+        if (r == null || r.dk == null) return false;
+        String sealed = Identity.seal(r.dk, GSON.toJson(e.b).getBytes(StandardCharsets.UTF_8));
+        if (sealed == null) return false;
+        e.x = sealed;
+        e.b = null;
+        return true;
+    }
+
     private void publish(Envelope e) {
-        transport.publish(crypto.encrypt(GSON.toJson(e).getBytes(StandardCharsets.UTF_8)));
+        transport.publish(crypto.encrypt(Identity.sign(GSON.toJson(e).getBytes(StandardCharsets.UTF_8))));
     }
 
     /** Client -> host. On the host itself the request is handled directly. */
     public void request(String type, Object body) {
         Envelope e = make(type, body, null);
-        if (isHost) host.handle(e);
-        else publish(e);
+        if (isHost) {
+            host.handle(e);
+            return;
+        }
+        // Everything we tell the host is for the host only, once we know its key (JOIN and the first PINGs go before that).
+        if (!seal(e, state.hostId) && HOST_ONLY.contains(type)) return;
+        publish(e);
     }
 
     /** Host -> everyone (or one player). Applied locally too when it concerns the host. */
     public void broadcast(String type, Object body, UUID to) {
         Envelope e = make(type, body, to);
+        if (to != null && to.equals(selfId)) {
+            ClientEvents.handle(this, e);
+            return;
+        }
+        // Addressed to one player: sealed for them. Before their JOIN reached us (no key yet) it goes in the clear,
+        // which is only ever the case for PONG and the map tile index.
+        if (to != null) seal(e, to);
         publish(e);
-        if (to == null || to.equals(selfId)) ClientEvents.handle(this, e);
+        if (to == null) ClientEvents.handle(this, e);
+    }
+
+    /**
+     * Host -> one player, sealed so nobody else in the room can read it (positions, spots, distances).
+     * Not sent at all if we don't have that player's key.
+     */
+    public void sendPrivate(String type, Object body, UUID to) {
+        Envelope e = make(type, body, to);
+        if (to.equals(selfId)) ClientEvents.handle(this, e);
+        else if (seal(e, to)) publish(e);
     }
 
     public void tick(MinecraftClient mc) {
@@ -153,7 +221,7 @@ public final class Session {
         } else if (connected) {
             if ((!gotSnapshot || needRejoin) && now - lastJoin > (needRejoin ? 3000 : 2000)) {
                 lastJoin = now;
-                request(Msg.JOIN, Map.of("mod", true));
+                request(Msg.JOIN, Map.of("mod", true, "ver", HideAndSeekClient.VERSION));
             }
             if (now - lastPing > (pings < 5 ? 1500 : 15000)) {
                 lastPing = now;
@@ -184,6 +252,9 @@ public final class Session {
     private void dispatch(Envelope e) {
         if (selfId.equals(e.f)) return; // our own echo from the relay
         if (e.to != null && !e.to.equals(selfId.toString())) return;
+        // A known player must sign with the key they joined with. Only the host may accept a new key (on JOIN, see HostLogic).
+        PlayerEntry known = state.player(e.f);
+        if (known != null && known.pk != null && !known.pk.equals(e.k) && !(isHost && Msg.JOIN.equals(e.t))) return;
         if (Msg.isRequest(e.t)) {
             if (isHost) host.handle(e);
             return;
@@ -315,6 +386,17 @@ public final class Session {
         publish(make(type, body, null));
     }
 
+    /** After leaving a room we played in: the session summary. */
+    private void showSummary() {
+        if (state.round == 0) return;
+        SessionScores.save(code, state);
+        java.util.List<SessionScores.Line> lines = SessionScores.load(code);
+        if (lines.isEmpty()) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null && mc.currentScreen == null) return; // game is closing
+        mc.execute(() -> mc.setScreen(new com.hideandseek.ui.SummaryScreen(code, lines)));
+    }
+
     public void leave() {
         try {
             if (isHost) {
@@ -328,6 +410,7 @@ public final class Session {
         }
         transport.close();
         if (current == this) current = null;
+        showSummary();
         ClientGame.reset();
         MapShare.reset();
         Hud.clearReveal();

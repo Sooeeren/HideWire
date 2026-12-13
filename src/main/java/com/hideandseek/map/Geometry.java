@@ -40,6 +40,26 @@ public final class Geometry {
         return new double[]{bx, bz, best, seg};
     }
 
+    /** A random point inside the polygon, at least {@code margin} blocks from its edge if possible. */
+    public static double[] randomInside(List<int[]> pts, java.util.Random rnd, double margin) {
+        if (pts.size() < 3) return centroid(pts);
+        double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (int[] p : pts) {
+            minX = Math.min(minX, p[0]);
+            maxX = Math.max(maxX, p[0]);
+            minZ = Math.min(minZ, p[1]);
+            maxZ = Math.max(maxZ, p[1]);
+        }
+        double[] fallback = null;
+        for (int i = 0; i < 400; i++) {
+            double x = minX + rnd.nextDouble() * (maxX - minX), z = minZ + rnd.nextDouble() * (maxZ - minZ);
+            if (!contains(pts, x, z)) continue;
+            if (nearestOnEdge(pts, x, z)[2] >= margin) return new double[]{x, z};
+            if (fallback == null) fallback = new double[]{x, z};
+        }
+        return fallback != null ? fallback : centroid(pts);
+    }
+
     public static double[] centroid(List<int[]> pts) {
         if (pts.isEmpty()) return new double[]{0, 0};
         double a = signedArea(pts);

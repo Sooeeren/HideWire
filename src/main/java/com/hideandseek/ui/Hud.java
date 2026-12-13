@@ -27,11 +27,27 @@ public final class Hud {
     private static String revealName;
     private static double revealX, revealZ;
     private static long revealUntil;
+    /** Seek stage 4: the host's rounded distance from us to each other player. */
+    private static java.util.Map<java.util.UUID, Integer> distances = java.util.Map.of();
+    private static long distancesAt;
+
+    public static void setDistances(com.google.gson.JsonObject d) {
+        java.util.Map<java.util.UUID, Integer> m = new java.util.HashMap<>();
+        for (var en : d.entrySet()) {
+            try {
+                m.put(java.util.UUID.fromString(en.getKey()), en.getValue().getAsInt());
+            } catch (Exception ignored) {
+            }
+        }
+        distances = m;
+        distancesAt = System.currentTimeMillis();
+    }
 
     private Hud() { }
 
     public static void toast(String text, int color) {
         if (text == null) return;
+        text = Tr.show(text); // host messages arrive as translation keys
         TOASTS.add(new Toast(text, color, System.currentTimeMillis() + 6000));
         while (TOASTS.size() > 5) TOASTS.remove(0);
     }
@@ -151,7 +167,14 @@ public final class Hud {
         GameState st = s.state;
         int cx = W / 2;
         if (st.phase == Phase.LOBBY) {
-            String t = "Hide & Seek • " + (st.infection() ? "Infection" : "Normal") + " • Room " + s.code
+            String mode = switch (st.settings.mode) {
+                case INFECTION -> "Infection";
+                case SARDINES -> "Sardines";
+                case TEAMS -> "Teams";
+                case HOT_POTATO -> "Hot potato";
+                default -> "Normal";
+            };
+            String t = "Hide & Seek • " + mode + " • Room " + s.code
                     + " • " + st.players.size() + " players • press "
                     + HideAndSeekClient.KEY_MENU.getBoundKeyLocalizedText().getString();
             t = tr.trimToWidth(t, W - 8);
@@ -163,10 +186,14 @@ public final class Hud {
         String line2 = z != null ? "Area: " + z.label() : null;
         PlayerEntry me = st.player(s.selfId);
         String role = me == null ? "Not playing" : switch (me.role) {
-            case SEEKER -> me.found ? "You: SEEKER (infected)" : "You: SEEKER";
-            case HIDER -> me.found ? "You: found (out)" : "You: HIDER";
+            case SEEKER -> me.found ? "You: SEEKER (infected)" : st.settings.mode == Settings.Mode.HOT_POTATO ? "You: IT! (tag someone)" : "You: SEEKER";
+            case HIDER -> me.found ? "You: found (out)" : st.settings.mode == Settings.Mode.TEAMS && me.team > 0
+                    ? (me.team == 1 ? "You: \u00A7cRED\u00A7r team" : "You: \u00A79BLUE\u00A7r team") : "You: HIDER";
             default -> "You: spectator";
         };
+        String watching = Spectate.watching(MinecraftClient.getInstance());
+        if (watching != null) role += "  \u2022  watching " + watching + " (\u2190 \u2192, \u2193 back)";
+        else if (Spectate.active()) role += "  \u2022  \u2190 \u2192 to watch others";
         if (st.seeker != null && st.phase != Phase.PICK_AREA) {
             role += "  •  Hiders " + st.hidersLeft() + "/" + st.hidersTotal();
             if (st.infection()) role += "  •  Seekers " + st.seekerCount();
@@ -191,11 +218,27 @@ public final class Hud {
         }
         ctx.drawCenteredTextWithShadow(tr, tr.trimToWidth(role, w - 8), cx, ty, 0xFFDDDDDD);
         if (st.phase == Phase.REVEAL && st.result != null) {
-            String r = tr.trimToWidth(st.result, W - 16);
+            String r = tr.trimToWidth(Tr.show(st.result), W - 16);
             int rw = tr.getWidth(r) + 12;
             panel(ctx, cx - rw / 2, y + h + 2, rw, 13);
             ctx.drawCenteredTextWithShadow(tr, r, cx, y + h + 5, 0xFFE1BEE7);
-            return y + h + 15;
+            int hy = y + h + 15;
+            if (!st.highlights.isEmpty()) {
+                int hw = 0;
+                for (String l : st.highlights) hw = Math.max(hw, tr.getWidth(Tr.show(l)));
+                hw = Math.min(W - 16, hw + 12);
+                panel(ctx, cx - hw / 2, hy + 2, hw, st.highlights.size() * 11 + 4);
+                for (int i = 0; i < st.highlights.size(); i++) {
+                    ctx.drawCenteredTextWithShadow(tr, tr.trimToWidth(Tr.show(st.highlights.get(i)), hw - 8), cx, hy + 5 + i * 11, 0xFFFFE082);
+                }
+                hy += st.highlights.size() * 11 + 6;
+            }
+            if (RevealMap.visible(s)) {
+                String m = "Press " + HideAndSeekClient.KEY_MAP.getBoundKeyLocalizedText().getString() + " to see where everyone went";
+                ctx.drawCenteredTextWithShadow(tr, m, cx, hy + 3, 0xFFAAAAAA);
+                hy += 12;
+            }
+            return hy;
         }
         return y + h;
     }
@@ -236,12 +279,12 @@ public final class Hud {
         // extra timers under the phases
         List<String> extraL = new ArrayList<>(), extraR = new ArrayList<>();
         List<Integer> extraC = new ArrayList<>();
-        if (st.phase == Phase.SEEK && c.seekStages && st.stageMs > 0) {
+        if (st.phase == Phase.SEEK && st.stageMs > 0) {
             long now = s.hostNow();
-            for (int k = 1; k <= SeekStages.COUNT; k++) {
+            for (int k = 1; k <= st.events.size(); k++) {
                 long at = st.phaseStart + k * st.stageMs;
                 boolean done = st.seekStage >= k, next = st.seekStage == k - 1;
-                extraL.add((done ? "\u2714 " : next ? "\u25B6 " : "  ") + SeekStages.name(k));
+                extraL.add((done ? "\u2714 " : next ? "\u25B6 " : "  ") + SeekStages.name(SeekStages.eventAt(st, k)));
                 extraR.add(done ? "" : next ? RenderUtil.time(Math.max(0, at - now)) : RenderUtil.time(k * st.stageMs));
                 extraC.add(done ? 0xFF666666 : next ? 0xFFFFD54F : 0xFFAAAAAA);
             }
@@ -253,9 +296,20 @@ public final class Hud {
         }
         if (TagBall.canThrow(s)) {
             long cd = TagBall.cooldownLeft();
-            extraL.add("\u2744 Tag ball [" + HideAndSeekClient.KEY_THROW.getBoundKeyLocalizedText().getString() + "]");
-            extraR.add(cd > 0 ? String.format("%.1fs", cd / 1000.0) : "ready");
-            extraC.add(cd > 0 ? 0xFF888888 : 0xFF81D4FA);
+            int balls = TagBall.ballsLeft(s);
+            PlayerEntry meE = st.player(s.selfId);
+            String count = balls < 0 ? "" : " " + balls + "/" + c.ballAmmo;
+            extraL.add("\u2744 Tag ball [" + HideAndSeekClient.KEY_THROW.getBoundKeyLocalizedText().getString() + "]" + count);
+            String r = cd > 0 ? String.format("%.1fs", cd / 1000.0) : balls == 0 && meE != null && meE.ballNext > 0
+                    ? "+1 in " + RenderUtil.time(Math.max(0, meE.ballNext - s.hostNow())) : "ready";
+            extraR.add(r);
+            extraC.add(cd > 0 || balls == 0 ? 0xFF888888 : 0xFF81D4FA);
+        }
+        PlayerEntry meP = st.player(s.selfId);
+        if (meP != null && st.phase != Phase.LOBBY && (meP.points > 0 || meP.score > 0)) {
+            extraL.add("\u2605 Points");
+            extraR.add(meP.points + " (" + meP.score + " total)");
+            extraC.add(0xFFFFE082);
         }
         int w = 0;
         for (int i = 0; i < left.size(); i++) w = Math.max(w, tr.getWidth("▶ " + left.get(i)) + tr.getWidth(right.get(i)) + 12);
@@ -386,8 +440,8 @@ public final class Hud {
     private static void renderPlayers(DrawContext ctx, TextRenderer tr, Session s, ClientPlayerEntity self, int W, int H) {
         GameState st = s.state;
         if (st.phase != Phase.SEEK) return;
-        boolean showHalf = st.seekStage >= SeekStages.SPLIT && st.isSeeker(s.selfId);
-        boolean showDist = st.seekStage >= SeekStages.NO_SNEAK;
+        boolean showHalf = SeekStages.active(st, SeekStages.SPLIT) && st.isSeeker(s.selfId);
+        boolean showDist = SeekStages.active(st, SeekStages.NO_SNEAK);
         if (!showHalf && !showDist) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         record Row(String name, String half, double dist, int color) { }
@@ -404,7 +458,7 @@ public final class Hud {
                     if (pl.getUuid().equals(q.id) || pl.getGameProfile().getName().equalsIgnoreCase(q.name)) e = pl;
                 }
                 if (e != null) d = self.distanceTo(e);
-                else if (q.pos != null) d = Math.sqrt(self.squaredDistanceTo(q.pos[0], q.pos[1], q.pos[2]));
+                else if (distances.containsKey(q.id) && System.currentTimeMillis() - distancesAt < 5000) d = distances.get(q.id);
             }
             int color = q.role == Role.SEEKER ? 0xFFFF7070 : hiding ? 0xFFFFFFFF : 0xFF888888;
             rows.add(new Row(q.name, half, d, color));
@@ -446,7 +500,7 @@ public final class Hud {
         String l2 = z.name;
         String l3 = (in ? "Edge: " : "Distance: ") + (int) ClientGame.distToEdge + "m";
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
-        String l4 = s.state.phase == Phase.SEEK && s.state.seekStage >= SeekStages.SPLIT && me != null && z.points.size() >= 3
+        String l4 = SeekStages.active(s.state, SeekStages.SPLIT) && me != null && z.points.size() >= 3
                 ? "You: " + z.halfName(z.halfOf(me.getX(), me.getZ())) : null;
         int bw = Math.min(150, Math.max(Math.max(tr.getWidth(l1), l4 == null ? 0 : tr.getWidth(l4)), Math.max(tr.getWidth(l2), tr.getWidth(l3))) + 14);
         int bh = l4 == null ? 34 : 44;

@@ -10,6 +10,9 @@ public final class Envelope {
     public int v = 1;
     public String t;      // type
     public UUID f;        // sender uuid
+    public String k;      // sender public key (Ed25519, base64); the message is signed with it
+    public String d;      // sender encryption key (X25519, base64), so others can seal messages to them
+    public String x;      // body sealed for one receiver only (see Identity.seal); b is empty then
     public String n;      // sender name
     public String to;     // optional receiver uuid
     public long ts;       // sender wall clock

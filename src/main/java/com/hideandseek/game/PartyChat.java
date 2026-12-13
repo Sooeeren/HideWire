@@ -51,12 +51,14 @@ public final class PartyChat {
 
     /** A chat line from the host: a player's message, or a system line (join/leave). */
     public static void onMessage(Session s, Envelope e) {
-        String text = clean(e.s("text"));
-        if (text.isEmpty()) return;
-        if (e.bool("sys")) {
-            print(Text.literal(text).formatted(Formatting.GRAY, Formatting.ITALIC));
+        if (e.bool("sys")) { // join/leave lines come from the host as translation keys
+            String raw = e.s("text");
+            if (raw != null && raw.startsWith("@[")) print(Tr.text(raw).copy().formatted(Formatting.GRAY, Formatting.ITALIC));
+            else if (!clean(raw).isEmpty()) print(Text.literal(clean(raw)).formatted(Formatting.GRAY, Formatting.ITALIC));
             return;
         }
+        String text = clean(e.s("text"));
+        if (text.isEmpty()) return;
         String name = clean(e.s("name"));
         java.util.UUID id = null;
         try {

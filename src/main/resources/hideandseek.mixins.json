@@ -6,7 +6,9 @@
   "client": [
     "KeyboardInputMixin",
     "MinecraftClientMixin",
-    "EntityMixin"
+    "EntityMixin",
+    "MouseMixin",
+    "EntityRenderDispatcherMixin"
   ],
   "injectors": {
     "defaultRequire": 1

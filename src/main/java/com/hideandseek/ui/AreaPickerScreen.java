@@ -124,13 +124,37 @@ public class AreaPickerScreen extends com.hideandseek.compat.CompatScreen {
             }
             return l;
         });
-        if (s != null && s.state.phase == Phase.SEEK && s.state.seekStage >= com.hideandseek.game.SeekStages.SPLIT) {
+        if (s != null && com.hideandseek.game.SeekStages.active(s.state, com.hideandseek.game.SeekStages.SPLIT)) {
             Zone z = s.state.zone();
             if (z != null && z.points.size() >= 3) view.renderSplit(ctx, textRenderer, z);
         }
         if (s != null) renderSeekers(ctx, s);
+        if (s != null) renderTasks(ctx, s);
+        if (s != null) com.hideandseek.game.RevealMap.render(ctx, textRenderer, view, s);
         view.renderSelf(ctx);
         view.endClip(ctx);
+    }
+
+    /** Checkpoints, capture zone, seeker beacon and the shrinking circle on the map. */
+    private void renderTasks(DrawContext ctx, Session s) {
+        GameState st = s.state;
+        if (st.phase != Phase.SEEK) return;
+        for (int i = 0; i < st.beacons.size(); i++) {
+            double[] b = st.beacons.get(i);
+            view.renderMarker(ctx, textRenderer, b[0], b[1], "\uD83D\uDEA9 " + (i + 1), com.hideandseek.game.TaskClient.visited(i) ? 0xFF66BB6A : 0xFFFFD54F);
+        }
+        if (st.capture != null) {
+            RenderUtil.ring(ctx, (float) view.sx(st.capture[0]), (float) view.sy(st.capture[1]),
+                    (float) (view.sx(st.capture[0] + st.capture[2]) - view.sx(st.capture[0])), 2, 0xFFFFB300);
+        }
+        if (st.seekerBeacon != null && st.isSeeker(s.selfId)) {
+            view.renderMarker(ctx, textRenderer, st.seekerBeacon[0], st.seekerBeacon[1], "Beacon", 0xFFEF5350);
+        }
+        double[] c = st.shrinkCenter();
+        if (c != null) {
+            double r = st.shrinkRadius(s.hostNow());
+            RenderUtil.ring(ctx, (float) view.sx(c[0]), (float) view.sy(c[1]), (float) (view.sx(c[0] + r) - view.sx(c[0])), 2, 0xFFFF5252);
+        }
     }
 
     /** Seekers as red dots (host setting): live position when they're nearby, else the host's last report. */

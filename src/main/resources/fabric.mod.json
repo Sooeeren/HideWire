@@ -13,6 +13,9 @@
   "entrypoints": {
     "client": [
       "com.hideandseek.HideAndSeekClient"
+    ],
+    "modmenu": [
+      "com.hideandseek.ModMenuIntegration"
     ]
   },
   "mixins": [
@@ -23,5 +26,8 @@
     "fabric-api": "*",
     "minecraft": "${minecraft}",
     "java": ">=${java}"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

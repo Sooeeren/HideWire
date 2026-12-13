@@ -47,6 +47,8 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
                 .dimensions(width - 46, height - 24, 42, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Move HUD"), b -> client.setScreen(new HudLayoutScreen(this)))
                 .dimensions(width - 112, height - 24, 64, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Settings"), b -> client.setScreen(new ConfigScreen(this)))
+                .dimensions(width - 172, height - 24, 58, 20).build());
     }
 
     // ------------------------------------------------------------------ not in a room
@@ -162,7 +164,7 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
     /** A seeker (not the host) gets a Found button for each hider still hiding, usable within FIND_RANGE. */
     private static boolean seekerFound(Session s, PlayerEntry p) {
         GameState st = s.state;
-        return !s.isHost && st.phase == Phase.SEEK && st.isSeeker(s.selfId) && p.role == Role.HIDER && !p.found;
+        return !s.isHost && st.canTag(st.player(s.selfId), p);
     }
 
     /** Distance to that player in the world, or infinity when they aren't loaded near us. */
@@ -237,10 +239,20 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
         // actions (right)
         if (s.isHost) {
             switch (st.phase) {
-                case LOBBY -> button("\u25B6 Start round", rx, y, rw, b -> {
-                    s.host.startRound();
-                    if (s.state.phase != Phase.LOBBY) close(); // the wheel opens right away
-                });
+                case LOBBY -> {
+                    int notReady = 0;
+                    for (PlayerEntry q : st.participants()) if (q.hasMod && !q.ready && !q.id.equals(s.selfId)) notReady++;
+                    String label = "\u25B6 Start round" + (st.settings.readyCheck && notReady > 0 ? " (" + notReady + " not ready)" : "");
+                    ButtonWidget start = button(label, rx, y, rw, b -> {
+                        s.host.startRound();
+                        if (s.state.phase != Phase.LOBBY) close(); // the wheel opens right away
+                    });
+                    if (st.settings.hostPlays) {
+                        start.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(
+                                "You're playing as host: your game knows where every hider is. For serious rounds, "
+                                        + "set Host plays to No (referee) in the game settings.")));
+                    }
+                }
                 case GATHER -> button("\u25B6 Start hiding now", rx, y, rw, b -> s.host.startHiding());
                 case PICK_AREA -> button("Open area map", rx, y, rw, b -> client.setScreen(new AreaPickerScreen(this)));
                 default -> button("\u25A0 Stop round", rx, y, rw, b -> s.host.stopRound());
@@ -254,6 +266,10 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
             y += 22;
         } else {
             PlayerEntry me = st.player(s.selfId);
+            if (me != null && st.phase == Phase.LOBBY && st.settings.readyCheck) {
+                button(me.ready ? "\u2714 Ready (click to undo)" : "Ready", rx, y, rw, b -> s.request(Msg.READY, java.util.Map.of("ready", !me.ready)));
+                y += 22;
+            }
             if (me != null && me.role == Role.HIDER && !me.found && st.phase == Phase.SEEK) {
                 button("I've been found", rx, y, rw, b -> s.request(Msg.SELF_FOUND, null));
                 y += 22;
@@ -345,6 +361,8 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
         ctx.drawTextWithShadow(textRenderer, "Game", actX + 2, y - 11, 0xFFAAAAAA);
 
         int rows = visibleRows();
+        PlayerEntry hostEntry = st.player(st.hostId);
+        String hostVer = hostEntry == null ? null : hostEntry.ver;
         for (int i = 0; i < Math.min(rows, st.players.size()); i++) {
             PlayerEntry p = st.players.get(i);
             int py = y + i * rowH;
@@ -354,18 +372,22 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
                     - (hostFound(s, p) || seekerFound(s, p) ? 45 : 0);
             String info;
             if (lobby) {
-                info = pingText(p) + "  " + Math.round(st.seekerChance(p) * 100) + "%";
+                info = (p.score > 0 ? "\u00A7e\u2605" + p.score + "\u00A7r  " : "") + pingText(p) + "  " + Math.round(st.seekerChance(p) * 100) + "%";
             } else {
                 String role = switch (p.role) {
                     case SEEKER -> p.found ? "\u00A7cinfected" : "\u00A7cSEEKER";
                     case HIDER -> p.found ? "\u00A76found" : "\u00A7ahider";
                     default -> "\u00A77spectator";
                 };
-                info = (p.outside ? "\u00A7c\u26A0 " : "") + role + " \u00A7r" + pingText(p);
+                String extra = (p.coins > 0 ? " \u00A76\u25CF" + p.coins : "") + (p.points > 0 ? " \u00A7e+" + p.points : "")
+                        + (p.team == 1 ? " \u00A7cRED" : p.team == 2 ? " \u00A79BLUE" : "");
+                info = (p.outside ? "\u00A7c\u26A0 " : "") + role + extra + " \u00A7r" + pingText(p);
             }
             int iw = textRenderer.getWidth(info);
             ctx.drawTextWithShadow(textRenderer, info, right - iw, py + 5, 0xFFDDDDDD);
-            String name = (p.id.equals(st.hostId) ? "\u2605 " : "") + p.name + (p.hasMod ? "" : " (no mod)");
+            boolean oddVer = p.hasMod && p.ver != null && hostVer != null && !p.ver.equals(hostVer);
+            String name = (p.id.equals(st.hostId) ? "\u2605 " : lobby && st.settings.readyCheck && p.hasMod ? (p.ready ? "\u00A7a\u2714\u00A7r " : "\u00A78\u2716\u00A7r ") : "") + p.name + (p.hasMod ? "" : " (no mod)")
+                    + (oddVer ? " \u00A7c(v" + p.ver + ")" : "");
             name = textRenderer.trimToWidth(name, Math.max(20, right - iw - 6 - (lx + 4)));
             ctx.drawTextWithShadow(textRenderer, name, lx + 4, py + 5, p.hasMod ? 0xFFFFFFFF : 0xFFAAAAAA);
         }
@@ -376,7 +398,7 @@ public class LobbyScreen extends com.hideandseek.compat.CompatScreen {
             ctx.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mapStatus, actW), actX, mapStatusY, 0xFFAAAAAA);
         }
         if (st.result != null && st.phase == Phase.REVEAL) {
-            ctx.drawCenteredTextWithShadow(textRenderer, st.result, width / 2, height - 12, 0xFFE1BEE7);
+            ctx.drawCenteredTextWithShadow(textRenderer, Tr.show(st.result), width / 2, height - 12, 0xFFE1BEE7);
         }
     }
 }

@@ -53,7 +53,17 @@ public final class ZoneWall {
             int[] a = z.points.get(i), b = z.points.get((i + 1) % n);
             edge(vc, mat, cam, a[0], a[1], b[0], b[1], bottom, feet, top, rgb, 1f, time);
         }
-        if (st.phase == Phase.SEEK && st.seekStage >= SeekStages.SPLIT) {
+        double[] c = st.shrinkCenter();
+        if (c != null) { // the shrinking circle, as a red wall
+            double r = st.shrinkRadius(s.hostNow());
+            int segs = 64;
+            for (int i = 0; i < segs; i++) {
+                double a0 = Math.PI * 2 * i / segs, a1 = Math.PI * 2 * (i + 1) / segs;
+                edge(vc, mat, cam, c[0] + Math.cos(a0) * r, c[1] + Math.sin(a0) * r, c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r,
+                        bottom, feet, top, 0xFF5252, 0.8f, time);
+            }
+        }
+        if (SeekStages.active(st, SeekStages.SPLIT)) {
             for (double[] sg : Geometry.cutSegments(z.points, z.split())) {
                 edge(vc, mat, cam, sg[0], sg[1], sg[2], sg[3], bottom, feet, feet + 12, 0xFFC940, 0.45f, time);
             }

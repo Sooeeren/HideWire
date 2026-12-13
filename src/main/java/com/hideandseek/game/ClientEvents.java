@@ -43,7 +43,9 @@ public final class ClientEvents {
             case Msg.TOAST -> Hud.toast(e.s("text"), e.i("color", 0xFFFFFFFF));
             case Msg.TAUNT -> {
                 Taunts.play(e.i("s", 0), e.d("x"), e.d("y"), e.d("z"));
-                Hud.toast((e.bool("forced") ? "\u266A Forced taunt: " : "\u266A ") + e.s("name") + " taunted!", 0xFFCE93D8);
+                if (!e.bool("sonar")) {
+                    Hud.toast((e.bool("forced") ? "\u266A Forced taunt: " : "\u266A ") + e.s("name") + " taunted!", 0xFFCE93D8);
+                }
             }
             case Msg.FOUND -> {
                 ui(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.5f);
@@ -67,6 +69,16 @@ public final class ClientEvents {
             case Msg.THROWN -> TagBall.onThrown(s, e);
             case Msg.CHAT_MSG -> PartyChat.onMessage(s, e);
             case Msg.WHEEL_DATA -> WheelArt.onData(s, e);
+            case Msg.DISTANCES -> Hud.setDistances(e.body());
+            case Msg.VISITED -> TaskClient.onVisited(e);
+            case Msg.TRAILS -> RevealMap.onTrails(e);
+            case Msg.DECOY -> PowerupClient.onDecoy(e);
+            case Msg.DECOY_GONE -> PowerupClient.onDecoyGone(e.s("id"));
+            case Msg.SMOKE -> PowerupClient.onSmoke(e);
+            case Msg.RADAR -> PowerupClient.onRadar(e);
+            case Msg.HEARTBEAT -> PowerupClient.onHeartbeat(e);
+            case Msg.FOOTPRINTS -> PowerupClient.onFootprints(e);
+            case Msg.SPOT -> ClientGame.onHostSpot(e.i("round", -1), e.d("x"), e.d("y"), e.d("z"));
             case Msg.TILE_INDEX -> com.hideandseek.map.MapShare.onIndex(s, e);
             case Msg.TILE_DATA -> com.hideandseek.map.MapShare.onData(s, e);
             default -> { }
@@ -118,13 +130,22 @@ public final class ClientEvents {
                 ui(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 1f);
             }
             case SEEK -> {
-                title(Text.literal(seeker ? "GO FIND THEM!" : "Ready or not...").formatted(Formatting.RED),
-                        Text.literal("Here comes " + st.nameOf(st.seeker)));
+                PlayerEntry me = st.player(s.selfId);
+                if (st.settings.mode == Settings.Mode.TEAMS && me != null && me.team > 0) {
+                    title(Text.literal("HUNT!").formatted(me.team == 1 ? Formatting.RED : Formatting.BLUE),
+                            Text.literal("Tag the " + (me.team == 1 ? "blue" : "red") + " team, don't get tagged"));
+                } else if (st.settings.mode == Settings.Mode.SARDINES && !seeker) {
+                    title(Text.literal("Stay hidden...").formatted(Formatting.AQUA), Text.literal("Everyone is looking for you"));
+                } else {
+                    title(Text.literal(seeker ? "GO FIND THEM!" : "Ready or not...").formatted(Formatting.RED),
+                            Text.translatable("hideandseek.msg.here_comes", Tr.show(st.seekerNames())));
+                }
                 ui(SoundEvents.ENTITY_WITHER_SPAWN, 1f);
             }
             case REVEAL -> {
+                SessionScores.save(s.code, st);
                 title(Text.literal("Round over").formatted(Formatting.LIGHT_PURPLE),
-                        Text.literal(st.result == null ? "" : st.result));
+                        Text.literal(st.result == null ? "" : Tr.show(st.result)));
                 ui(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
                 Hud.clearReveal();
             }
