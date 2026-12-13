@@ -20,6 +20,17 @@ public final class HostLogic {
     private final Map<UUID, Long> inZoneAt = new HashMap<>(); // last time a player reported being inside the area
     private final Map<UUID, Long> lastFlyToast = new HashMap<>();
     private final Map<UUID, Long> lastThrow = new HashMap<>();
+    private final Map<UUID, Long> lastCamToast = new HashMap<>();
+    private final Map<UUID, Long> lastChat = new HashMap<>();
+    /** Last time each player's client sent us anything; silent too long = lost connection. */
+    private final Map<UUID, Long> lastSeen = new HashMap<>();
+    /** Where each hider was when the seek phase began. Host-only: never in the snapshot, or the seeker would see it. */
+    private final Map<UUID, double[]> spots = new HashMap<>();
+    /** Hiders already reported for leaving their spot (re-armed once they come back). */
+    private final Set<UUID> strayed = new HashSet<>();
+    private long lastSeenScan;
+    /** Clients ping at least every 15 s (and send their position every second in a round). */
+    private static final long LOST_MS = 45000;
     private long lastForced;
     private long lastSnapshot;
     private long lastTileIndex;
@@ -59,6 +70,7 @@ public final class HostLogic {
         h.lastSnapshot = now();
         s.broadcast(Msg.SNAPSHOT, st, null);
         h.toast(s.selfName + " is now the host (" + oldName + " left).", 0xFF81C784);
+        h.system(oldName + " left the room. " + s.selfName + " is now the host.");
         h.lastTileIndex = now() - 110000; // re-announce the map soon
         return h;
     }
@@ -103,6 +115,10 @@ public final class HostLogic {
             dirty = true;
         }
         seekStages(st, now);
+        if (now - lastSeenScan > 5000) {
+            lastSeenScan = now;
+            checkLostPlayers(now);
+        }
         // Travel phase ends early once everyone with the mod is inside the area.
         if (st.phase == Phase.GATHER && now - st.phaseStart > 3000 && everyoneInArea(now)) {
             toast("Everyone is in the area!", 0xFF81C784);
@@ -170,6 +186,7 @@ public final class HostLogic {
                 st.stageMs = SeekStages.intervalMs();
                 st.seekStage = 0;
                 lastForced = now();
+                recordSpots();
                 toast("The seeker has been released!", 0xFFEF5350);
             }
             case SEEK -> endRound(false);
@@ -245,6 +262,7 @@ public final class HostLogic {
         st.round++;
         lastTaunt.clear();
         lastThrow.clear();
+        clearSpots();
         setPhaseUntil(Phase.SPIN, st.spin.endAt() + 2500);
     }
 
@@ -356,6 +374,7 @@ public final class HostLogic {
             p.found = false;
             if (p.role == Role.SEEKER) p.role = Role.HIDER;
         }
+        clearSpots();
         setPhase(Phase.LOBBY, 0);
     }
 
@@ -414,8 +433,19 @@ public final class HostLogic {
         GameState st = st();
         UUID from = e.f;
         PlayerEntry p = st.player(from);
+        if (p != null) {
+            lastSeen.put(from, now());
+            // a player we thought was gone is talking to us again
+            if (!p.hasMod && !Msg.JOIN.equals(e.t) && !Msg.LEAVE.equals(e.t)) {
+                p.hasMod = true;
+                dirty = true;
+                system(p.name + " reconnected.");
+            }
+        }
         switch (e.t) {
             case Msg.JOIN -> {
+                // Clients resend JOIN until they get a snapshot (and after a host handover): announce only real joins.
+                boolean wasHere = p != null && p.hasMod;
                 if (p == null) {
                     PlayerEntry byName = st.playerByName(e.n);
                     if (byName != null && !byName.hasMod) {
@@ -425,9 +455,12 @@ public final class HostLogic {
                         p = new PlayerEntry(from, e.n, true);
                         p.role = st.phase == Phase.LOBBY ? Role.HIDER : Role.SPECTATOR;
                         st.players.add(p);
-                        toast(e.n + " joined the room", 0xFF81C784);
                     }
                 }
+                if (!wasHere) {
+                    system(e.n + " joined the room." + (p.role == Role.SPECTATOR ? " (watching until the next round)" : ""));
+                }
+                lastSeen.put(from, now());
                 p.hasMod = true;
                 p.name = e.n;
                 dirty = true;
@@ -442,7 +475,8 @@ public final class HostLogic {
                 if (p == null) return;
                 if (st.phase == Phase.LOBBY) st.players.remove(p);
                 else p.hasMod = false;
-                toast(p.name + " left the room", 0xFFAAAAAA);
+                lastSeen.remove(from);
+                system(p.name + " left the room.");
                 dirty = true;
             }
             case Msg.PING -> s.broadcast(Msg.PONG, Map.of("t0", e.l("t0"), "h", now()), from);
@@ -456,6 +490,7 @@ public final class HostLogic {
             }
             case Msg.POS -> {
                 lastPos.put(from, new double[]{e.d("x"), e.d("y"), e.d("z")});
+                checkSpot(p, lastPos.get(from));
                 if (e.bool("in") && st.zone() != null) inZoneAt.put(from, now());
                 else inZoneAt.remove(from);
             }
@@ -465,6 +500,23 @@ public final class HostLogic {
                 if (last != null && now() - last < 15000) return;
                 lastFlyToast.put(from, now());
                 toast("\u26A0 " + p.name + " tried to fly (blocked)", 0xFFFF5555);
+            }
+            case Msg.FREECAM -> {
+                if (p == null) return;
+                Long last = lastCamToast.get(from);
+                if (last != null && now() - last < 15000) return;
+                lastCamToast.put(from, now());
+                toast("\u26A0 " + p.name + " tried to use freecam (blocked)", 0xFFFF5555);
+            }
+            case Msg.CHAT -> {
+                if (p == null) return;
+                String text = PartyChat.clean(e.s("text"));
+                if (text.isEmpty()) return;
+                long now = now();
+                Long last = lastChat.get(from);
+                if (last != null && now - last < 500) return; // no flooding the relay
+                lastChat.put(from, now);
+                s.broadcast(Msg.CHAT_MSG, Map.of("name", p.name, "id", p.id.toString(), "text", text), null);
             }
             case Msg.OUT -> {
                 if (p == null || p.role == Role.SPECTATOR || (p.role == Role.HIDER && p.found)) return;
@@ -579,6 +631,55 @@ public final class HostLogic {
             s.broadcast(Msg.TAUNT, Map.of("name", p.name, "s", rnd.nextInt(Taunts.COUNT),
                     "x", pos[0], "y", pos[1], "z", pos[2], "forced", true), null);
         }
+    }
+
+    // ------------------------------------------------------------------ hiding spots
+
+    private void recordSpots() {
+        clearSpots();
+        for (PlayerEntry p : st().players) {
+            double[] pos = lastPos.get(p.id);
+            if (p.role == Role.HIDER && !p.found && pos != null) spots.put(p.id, pos.clone());
+        }
+    }
+
+    private void clearSpots() {
+        spots.clear();
+        strayed.clear();
+    }
+
+    /** Seek phase: tell everyone once when a hider wanders more than the set distance from where they hid. */
+    private void checkSpot(PlayerEntry p, double[] pos) {
+        GameState st = st();
+        int radius = st.settings.spotRadius;
+        if (p == null || radius <= 0 || st.phase != Phase.SEEK || p.role != Role.HIDER || p.found) return;
+        double[] spot = spots.computeIfAbsent(p.id, k -> pos.clone()); // no position at seek start: start from here
+        double d = Math.sqrt(Math.pow(pos[0] - spot[0], 2) + Math.pow(pos[1] - spot[1], 2) + Math.pow(pos[2] - spot[2], 2));
+        if (d > radius && strayed.add(p.id)) {
+            toast("\u26A0 " + p.name + " moved more than " + radius + " blocks from their hiding spot!", 0xFFFFAB40);
+        } else if (d < radius * 0.7) {
+            strayed.remove(p.id); // back near the spot: report again next time
+        }
+    }
+
+    // ------------------------------------------------------------------ connection
+
+    /** Players whose client went silent (crash, lost internet) are marked as gone, and everyone is told. */
+    private void checkLostPlayers(long now) {
+        GameState st = st();
+        for (PlayerEntry p : st.players) {
+            if (!p.hasMod || p.id.equals(st.hostId)) continue;
+            Long seen = lastSeen.putIfAbsent(p.id, now); // first look (e.g. right after a host handover): start counting
+            if (seen == null || now - seen <= LOST_MS) continue;
+            p.hasMod = false;
+            dirty = true;
+            system(p.name + " lost connection.");
+        }
+    }
+
+    /** A grey line in everyone's chat (join/leave). */
+    private void system(String text) {
+        s.broadcast(Msg.CHAT_MSG, Map.of("text", text, "sys", true), null);
     }
 
     private void toast(String text, int color) {

@@ -14,7 +14,12 @@ import com.hideandseek.ui.AreaPickerScreen;
 import com.hideandseek.ui.Hud;
 import com.hideandseek.ui.LobbyScreen;
 import com.hideandseek.ui.TauntScreen;
+import com.hideandseek.game.PartyChat;
+import com.hideandseek.ui.PartyChatScreen;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -39,6 +44,7 @@ public final class HideAndSeekClient implements ClientModInitializer {
     public static KeyBinding KEY_TAUNT;
     public static KeyBinding KEY_MAP;
     public static KeyBinding KEY_THROW;
+    public static KeyBinding KEY_CHAT;
 
     @Override
     public void onInitializeClient() {
@@ -53,6 +59,17 @@ public final class HideAndSeekClient implements ClientModInitializer {
 
         KEY_THROW = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.throw",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.hideandseek"));
+        KEY_CHAT = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.hideandseek.chat",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, "category.hideandseek"));
+
+        // Party chat: /hc <message> goes to the room only (client command, never sent to the server).
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            for (String name : new String[]{"hc", "hnschat"}) {
+                dispatcher.register(ClientCommandManager.literal(name)
+                        .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
+                                .executes(ctx -> PartyChat.send(StringArgumentType.getString(ctx, "message")) ? 1 : 0)));
+            }
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         com.hideandseek.compat.Compat.registerHud(Hud::render);
@@ -88,7 +105,7 @@ public final class HideAndSeekClient implements ClientModInitializer {
     // Dev/test hooks, inert unless the system properties are set:
     // -Dhideandseek.autohost=CODE  -Dhideandseek.autojoin=CODE  -Dhideandseek.autoleave=SECONDS
     private int devTicks;
-    private boolean devStarted, devLeft;
+    private boolean devStarted, devLeft, devChatted;
 
     private void devHooks() {
         devTicks++;
@@ -131,6 +148,12 @@ public final class HideAndSeekClient implements ClientModInitializer {
             if (devLobbyTicks == 300) MinecraftClient.getInstance().setScreen(new LobbyScreen());
             if (devLobbyTicks == 360) devShot(MinecraftClient.getInstance(), "hns-lobby");
             devLobbyTicks++;
+        }
+        // -Dhideandseek.autochat=TEXT : send TEXT to the party chat once we're in the room
+        String chat = System.getProperty("hideandseek.autochat");
+        if (chat != null && !devChatted && s != null && s.hasSnapshot() && devTicks > 300) {
+            devChatted = true;
+            PartyChat.send(chat);
         }
         String leave = System.getProperty("hideandseek.autoleave");
         if (leave != null && !devLeft && devTicks > 60 + Integer.parseInt(leave) * 20 && Session.get() != null) {
@@ -267,6 +290,10 @@ public final class HideAndSeekClient implements ClientModInitializer {
         while (KEY_TAUNT.wasPressed()) {
             if (TauntScreen.canTaunt()) mc.setScreen(new TauntScreen());
             else Hud.toast("You can taunt as a hider during the seek phase.", 0xFF888888);
+        }
+        while (KEY_CHAT.wasPressed()) {
+            if (s != null) mc.setScreen(new PartyChatScreen());
+            else Hud.toast("Join a Hide & Seek room to use party chat.", 0xFF888888);
         }
         while (KEY_THROW.wasPressed()) {
             if (s != null) TagBall.throwBall(mc, s);

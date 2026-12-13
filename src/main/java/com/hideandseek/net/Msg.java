@@ -18,6 +18,8 @@ public final class Msg {
     public static final String TILE_REQ = "tile_req";
     public static final String FLYING = "flying";
     public static final String THROW = "throw";
+    public static final String FREECAM = "freecam";
+    public static final String CHAT = "chat";
     // events
     public static final String SNAPSHOT = "snapshot";
     public static final String PONG = "pong";
@@ -29,8 +31,10 @@ public final class Msg {
     public static final String TILE_INDEX = "tile_index";
     public static final String TILE_DATA = "tile_data";
     public static final String THROWN = "thrown";
+    /** A party chat line, or a system line (join/leave) when "sys" is true. */
+    public static final String CHAT_MSG = "chat_msg";
 
-    private static final Set<String> REQUESTS = Set.of(JOIN, LEAVE, PING, VOTE, POS, OUT, BACK_IN, TAUNT_REQ, FOUND_CLAIM, SELF_FOUND, TILE_REQ, FLYING, THROW);
+    private static final Set<String> REQUESTS = Set.of(JOIN, LEAVE, PING, VOTE, POS, OUT, BACK_IN, TAUNT_REQ, FOUND_CLAIM, SELF_FOUND, TILE_REQ, FLYING, THROW, FREECAM, CHAT);
 
     public static boolean isRequest(String type) {
         return REQUESTS.contains(type);

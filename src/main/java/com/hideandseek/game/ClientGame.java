@@ -30,6 +30,13 @@ public final class ClientGame {
     /** True while this player is flying (or in spectator mode) during the round: the screen is blacked out. */
     public static boolean flyBlocked;
     private static int flyTicks;
+    /** True while the seeker's camera is detached from their body (a freecam mod): the screen is blacked out. */
+    public static boolean camBlocked;
+    private static int camTicks;
+    /** Where this hider stood when the seek phase began, and how far they are from it now (-1 = not tracked). */
+    private static double[] spot;
+    public static double spotDist = -1;
+    private static Phase lastPhase;
 
     private static int ticks;
     private static int lastPhaseRound = -1;
@@ -40,6 +47,11 @@ public final class ClientGame {
         seekerBlind = false;
         flyBlocked = false;
         flyTicks = 0;
+        camBlocked = false;
+        camTicks = 0;
+        spot = null;
+        spotDist = -1;
+        lastPhase = null;
         boundaryActive = false;
         enforce = false;
         inside = true;
@@ -54,6 +66,7 @@ public final class ClientGame {
     public static void noSession(MinecraftClient mc) {
         seekerBlind = false;
         flyBlocked = false;
+        camBlocked = false;
         if (blindApplied) clearBlindness(mc.player);
     }
 
@@ -80,6 +93,8 @@ public final class ClientGame {
 
         StageClient.tick(mc, s);
         antiFly(s, p, me);
+        antiFreecam(mc, s, p);
+        trackSpot(st, p, me);
         blindfold(mc, p);
 
         if (ticks % 20 == 0 && st.phase != Phase.LOBBY) {
@@ -156,6 +171,46 @@ public final class ClientGame {
     }
 
     /**
+     * No freecam for seekers: freecam mods move the camera to a separate, invisible entity.
+     * While a seeker's camera isn't their own player, black out the screen, try to switch the
+     * Freecam mod off, and tell the host. Third person (F5) is not affected.
+     */
+    private static void antiFreecam(MinecraftClient mc, Session s, ClientPlayerEntity p) {
+        GameState st = s.state;
+        boolean rules = st.isSeeker(s.selfId) && (st.phase == Phase.HIDE || st.phase == Phase.SEEK);
+        boolean detached = mc.getCameraEntity() != null && mc.getCameraEntity() != p;
+        if (!rules || !detached) {
+            camBlocked = false;
+            camTicks = 0;
+            return;
+        }
+        camBlocked = true;
+        camTicks++;
+        if (camTicks % 40 == 1) FreecamCompat.tryDisable();
+        if (camTicks == 1 || camTicks % 200 == 0) s.request(Msg.FREECAM, null);
+        if (camTicks == 1) {
+            ClientEvents.title(Text.literal("No freecam!").formatted(Formatting.RED), Text.literal("Seekers can't use freecam"));
+        }
+    }
+
+    /** Remembers where this hider was when seeking started, for the "stay near your spot" warning. */
+    private static void trackSpot(GameState st, ClientPlayerEntity p, PlayerEntry me) {
+        if (st.phase != lastPhase) {
+            lastPhase = st.phase;
+            spot = null;
+        }
+        boolean tracked = st.settings.spotRadius > 0 && st.phase == Phase.SEEK
+                && me != null && me.role == Role.HIDER && !me.found;
+        if (!tracked) {
+            spot = null;
+            spotDist = -1;
+            return;
+        }
+        if (spot == null) spot = new double[]{p.getX(), p.getY(), p.getZ()};
+        spotDist = Math.sqrt(p.squaredDistanceTo(spot[0], spot[1], spot[2]));
+    }
+
+    /**
      * Backup for the black screen: some zoom mods (and F1) hide the HUD, which would hide the blackout too.
      * While the seeker must not look, keep the HUD on and add a client-side blindness effect so the world
      * stays dark even if something skips our overlay. The server never hears about it.
@@ -163,7 +218,7 @@ public final class ClientGame {
     private static boolean blindApplied;
 
     private static void blindfold(MinecraftClient mc, ClientPlayerEntity p) {
-        boolean want = seekerBlind || flyBlocked;
+        boolean want = seekerBlind || flyBlocked || camBlocked;
         if (want) {
             mc.options.hudHidden = false;
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 60, 0, false, false, false));

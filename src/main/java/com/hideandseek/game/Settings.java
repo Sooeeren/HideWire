@@ -23,6 +23,8 @@ public final class Settings {
     public int forcedTauntEvery = 120; // seconds, 0 = off
     public int outGrace = 10;
     public OutPenalty outPenalty = OutPenalty.REVEAL;
+    /** Seek phase: tell everyone when a hider moves this many blocks away from where they hid. 0 = off. */
+    public int spotRadius = 15;
     public boolean excludeLastSeeker = true;
     public boolean hostPlays = true;
 }

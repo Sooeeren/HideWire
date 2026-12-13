@@ -3,5 +3,6 @@
   "key.hideandseek.menu": "Open Hide & Seek menu",
   "key.hideandseek.taunt": "Taunt",
   "key.hideandseek.map": "Open area map",
-  "key.hideandseek.throw": "Throw tag ball (seeker)"
+  "key.hideandseek.throw": "Throw tag ball (seeker)",
+  "key.hideandseek.chat": "Party chat (room only)"
 }

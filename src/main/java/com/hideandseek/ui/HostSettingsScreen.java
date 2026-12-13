@@ -89,6 +89,7 @@ public class HostSettingsScreen extends com.hideandseek.compat.CompatScreen {
             case REVEAL -> "Reveal to seeker";
             case FOUND -> "Counts as found";
         }, () -> c.outPenalty = Settings.OutPenalty.values()[(c.outPenalty.ordinal() + 1) % Settings.OutPenalty.values().length]);
+        cycleInt("Hiding spot radius", new int[]{0, 5, 10, 15, 20, 30, 50}, () -> c.spotRadius, v -> c.spotRadius = v, false, "Off");
         add("Same seeker twice: " + (c.excludeLastSeeker ? "No" : "Allowed"), () -> c.excludeLastSeeker = !c.excludeLastSeeker);
         add("Host plays: " + (c.hostPlays ? "Yes" : "No (game master)"), () -> c.hostPlays = !c.hostPlays);
 

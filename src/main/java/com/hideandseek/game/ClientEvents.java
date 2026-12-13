@@ -65,6 +65,7 @@ public final class ClientEvents {
                 if (!s.isHost) s.onHostLeft(e);
             }
             case Msg.THROWN -> TagBall.onThrown(s, e);
+            case Msg.CHAT_MSG -> PartyChat.onMessage(s, e);
             case Msg.TILE_INDEX -> com.hideandseek.map.MapShare.onIndex(s, e);
             case Msg.TILE_DATA -> com.hideandseek.map.MapShare.onData(s, e);
             default -> { }

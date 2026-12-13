@@ -54,6 +54,8 @@ public final class Hud {
         Session s = Session.get();
         if (s != null && ClientGame.flyBlocked) {
             renderBlackout(ctx, tr, W, H, "No flying!", 0xFFEF5350, "Land to keep playing.", null);
+        } else if (s != null && ClientGame.camBlocked) {
+            renderBlackout(ctx, tr, W, H, "No freecam!", 0xFFEF5350, "Turn freecam off to keep seeking.", null);
         } else if (s != null && ClientGame.seekerBlind) {
             renderBlackout(ctx, tr, W, H, s.state.infection() ? "You are PATIENT ZERO" : "You are the SEEKER", 0xFFEF5350,
                     "The others are hiding. No peeking!", RenderUtil.time(s.state.phaseEnd - s.hostNow()));
@@ -356,6 +358,16 @@ public final class Hud {
             int w = tr.getWidth(t) + 12;
             panel(ctx, W / 2 - w / 2, y, w, 13);
             ctx.drawCenteredTextWithShadow(tr, t, W / 2, y + 3, 0xFFFFD54F);
+            y += 15;
+        }
+        int radius = s.state.settings.spotRadius;
+        if (ClientGame.spotDist >= 0 && radius > 0 && ClientGame.spotDist > radius * 0.6) {
+            boolean over = ClientGame.spotDist > radius;
+            String t = over ? "\u26A0 You left your hiding spot: everyone was told!"
+                    : "Stay near your hiding spot: " + (int) ClientGame.spotDist + "/" + radius + "m";
+            int w = tr.getWidth(t) + 12;
+            panel(ctx, W / 2 - w / 2, y, w, 13);
+            ctx.drawCenteredTextWithShadow(tr, t, W / 2, y + 3, over ? 0xFFFF7043 : 0xFFFFD54F);
             y += 15;
         }
         if (StageClient.bannerActive()) {
